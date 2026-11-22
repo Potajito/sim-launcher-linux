@@ -4,8 +4,8 @@ import QtQuick.Controls
 ComboBox {
     id: control
 
-    implicitHeight: 34
-    font.pixelSize: 12
+    implicitHeight: 36
+    font.pixelSize: 14
 
     contentItem: Text {
         leftPadding: 10

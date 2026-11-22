@@ -32,10 +32,10 @@ Item {
                     spacing: 8
 
                     Text {
-                        text: "🛠️ Guided Steam Bridge Setup"
+                        text: "Guided Steam Bridge Setup"
                         color: "#f8fafc"
                         font.bold: true
-                        font.pixelSize: 18
+                        font.pixelSize: 20
                     }
 
                     Text {
@@ -44,7 +44,7 @@ Item {
                               "• When launched directly from Steam: It passes through your command unchanged with no disruption.\n" +
                               "• Sim Launcher never silently alters or overwrites your Steam configuration."
                         color: "#cbd5e1"
-                        font.pixelSize: 12
+                        font.pixelSize: 14
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
@@ -70,7 +70,7 @@ Item {
                         text: "Bridge & IPC Paths"
                         color: "#f8fafc"
                         font.bold: true
-                        font.pixelSize: 15
+                        font.pixelSize: 17
                     }
 
                     RowLayout {
@@ -145,7 +145,7 @@ Item {
                             text: "Generated Steam Launch Options"
                             color: "#00b4d8"
                             font.bold: true
-                            font.pixelSize: 15
+                            font.pixelSize: 17
                         }
                         Item { Layout.fillWidth: true }
                         SimButton {
@@ -169,7 +169,7 @@ Item {
                             text: (root.ctrl && root.ctrl.steamLaunchOptions) ? root.ctrl.steamLaunchOptions : ""
                             color: "#34d399"
                             font.family: "Monospace"
-                            font.pixelSize: 12
+                            font.pixelSize: 14
                             wrapMode: Text.WrapAnywhere
                         }
                     }
@@ -181,7 +181,7 @@ Item {
                               "3. Paste the line above into the 'Launch Options' field.\n" +
                               "4. Launch either from Sim Launcher or directly from Steam!"
                         color: "#94a3b8"
-                        font.pixelSize: 12
+                        font.pixelSize: 14
                         lineHeight: 1.4
                     }
                 }
@@ -206,13 +206,13 @@ Item {
                         text: "Backup & Review Bundle Generator"
                         color: "#f8fafc"
                         font.bold: true
-                        font.pixelSize: 15
+                        font.pixelSize: 17
                     }
 
                     Text {
                         text: "Before replacing existing Steam Launch Options, you can generate a formal review bundle. It creates an exact byte-for-byte backup of your current options, fallback.json, and steam-options.txt in an isolated directory."
                         color: "#cbd5e1"
-                        font.pixelSize: 12
+                        font.pixelSize: 14
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }

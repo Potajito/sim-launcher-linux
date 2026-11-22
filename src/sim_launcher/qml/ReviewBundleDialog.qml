@@ -33,7 +33,7 @@ Dialog {
         Text {
             text: "This creates a private, isolated directory containing a byte-for-byte backup of your current Steam launch options, the generated fallback.json, and the new steam-options.txt to review before touching Steam."
             color: "#94a3b8"
-            font.pixelSize: 12
+            font.pixelSize: 14
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }
@@ -79,7 +79,7 @@ Dialog {
         Text {
             text: "Note: The parent directory must be user-owned and private (0700). The target bundle directory must not already exist."
             color: "#64748b"
-            font.pixelSize: 11
+            font.pixelSize: 13
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }

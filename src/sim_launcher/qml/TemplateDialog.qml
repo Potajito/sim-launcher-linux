@@ -35,7 +35,7 @@ Dialog {
         Text {
             text: "This template configures the reference iRacing environment (RADV_PERFMODE=high, DXVK_ASYNC=1, PROTON_LOG=1, WINEDEBUG=+timestamp,fixme-all, LD_PRELOAD=\"\") with nested bwrap hosts binding and irFFB wrapper."
             color: "#94a3b8"
-            font.pixelSize: 12
+            font.pixelSize: 14
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }

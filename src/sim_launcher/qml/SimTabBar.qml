@@ -4,7 +4,7 @@ import QtQuick.Controls
 TabBar {
     id: control
 
-    implicitHeight: 38
+    implicitHeight: 40
 
     background: Rectangle {
         color: "#12141c"

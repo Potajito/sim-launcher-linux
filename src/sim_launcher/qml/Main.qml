@@ -16,16 +16,16 @@ Rectangle {
         // Header Navigation Bar
         Rectangle {
             Layout.fillWidth: true
-            height: 56
+            height: 58
             color: "#141620"
             border.color: "#222636"
             border.width: 1
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
-                spacing: 12
+                anchors.leftMargin: 12
+                anchors.rightMargin: 12
+                spacing: 10
 
                 // App Brand / Title
                 RowLayout {
@@ -43,7 +43,7 @@ Rectangle {
                         text: "SIM LAUNCHER"
                         color: "#f8fafc"
                         font.bold: true
-                        font.pixelSize: 14
+                        font.pixelSize: 16
                         font.letterSpacing: 1.0
                     }
                 }
@@ -56,13 +56,13 @@ Rectangle {
                     Text {
                         text: "Profile:"
                         color: "#94a3b8"
-                        font.pixelSize: 12
+                        font.pixelSize: 14
                     }
                     SimComboBox {
                         id: quickProfileCombo
-                        Layout.preferredWidth: 160
-                        Layout.maximumWidth: 190
-                        Layout.minimumWidth: 110
+                        Layout.preferredWidth: 150
+                        Layout.maximumWidth: 180
+                        Layout.minimumWidth: 100
                         textRole: "name"
                         valueRole: "id"
                         model: root.ctrl ? root.ctrl.profilesList : []
@@ -83,7 +83,7 @@ Rectangle {
                     }
                 }
 
-                Item { Layout.fillWidth: true; Layout.minimumWidth: 8 }
+                Item { Layout.fillWidth: true; Layout.minimumWidth: 6 }
 
                 // Main Navigation Tabs
                 RowLayout {
@@ -93,8 +93,8 @@ Rectangle {
                         model: ["Session", "Profiles", "Preflight", "Steam Setup"]
                         delegate: Rectangle {
                             id: tabDelegate
-                            width: tabLabel.implicitWidth + 22
-                            height: 34
+                            width: tabLabel.implicitWidth + 20
+                            height: 36
                             radius: 6
                             color: mainStack.currentIndex === index ? "#00b4d8" :
                                    tabMouse.containsMouse ? "#212536" : "transparent"
@@ -113,7 +113,7 @@ Rectangle {
                                 color: mainStack.currentIndex === index ? "#ffffff" :
                                        tabMouse.containsMouse ? "#f1f5f9" : "#94a3b8"
                                 font.bold: mainStack.currentIndex === index
-                                font.pixelSize: 13
+                                font.pixelSize: 15
                             }
                         }
                     }

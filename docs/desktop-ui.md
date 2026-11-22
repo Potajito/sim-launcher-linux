@@ -21,7 +21,7 @@ A graphical desktop environment is required. For testing in headless or containe
 
 ## Features
 
-### 1. Profile Configuration Wizard (`🧙 Setup Wizard`)
+### 1. Profile Configuration Wizard (`Setup Wizard`)
 - Can be invoked at will via the top navigation bar or from the profile editor sidebar, and can be cancelled at any time to return to manual input or JSON import.
 - **Step 1: Steam Game Discovery:**
   - Automatically discovers all installed Steam games (both Linux-native games and Proton titles, unlike tools such as Protontricks which exclude native games).

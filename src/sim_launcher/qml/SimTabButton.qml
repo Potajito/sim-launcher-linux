@@ -4,8 +4,8 @@ import QtQuick.Controls
 TabButton {
     id: control
 
-    implicitHeight: 34
-    font.pixelSize: 13
+    implicitHeight: 36
+    font.pixelSize: 15
     font.bold: control.checked
 
     contentItem: Text {

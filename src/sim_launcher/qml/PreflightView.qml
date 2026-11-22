@@ -47,12 +47,12 @@ Item {
                                 text: "Preflight System & Prerequisite Check"
                                 color: "#f8fafc"
                                 font.bold: true
-                                font.pixelSize: 18
+                                font.pixelSize: 20
                             }
                             Text {
                                 text: "Probes executables, bubblewrap binds, device nodes, and Steam configuration without launching."
                                 color: "#94a3b8"
-                                font.pixelSize: 12
+                                font.pixelSize: 14
                             }
                         }
 
@@ -62,7 +62,7 @@ Item {
                             text: "Run Preflight Check"
                             variant: "primary"
                             implicitHeight: 38
-                            font.pixelSize: 13
+                            font.pixelSize: 15
                             onClicked: if (root.ctrl) root.ctrl.runPreflight()
                         }
                     }
@@ -85,17 +85,28 @@ Item {
                             anchors.margins: 10
                             spacing: 10
 
-                            Text {
-                                text: parent.parent.pStatus === "error" ? "❌" :
-                                      parent.parent.pStatus === "warning" ? "⚠️" : "✅"
-                                font.pixelSize: 16
+                            Rectangle {
+                                width: statusBadgeText.implicitWidth + 12
+                                height: 22
+                                radius: 4
+                                color: parent.parent.pStatus === "error" ? "#dc2626" :
+                                       parent.parent.pStatus === "warning" ? "#d97706" : "#059669"
+                                Text {
+                                    id: statusBadgeText
+                                    anchors.centerIn: parent
+                                    text: parent.parent.pStatus === "error" ? "FAIL" :
+                                          parent.parent.pStatus === "warning" ? "WARN" : "PASS"
+                                    color: "#ffffff"
+                                    font.bold: true
+                                    font.pixelSize: 11
+                                }
                             }
 
                             Text {
                                 text: (root.ctrl && root.ctrl.preflightSummary) ? root.ctrl.preflightSummary : ""
                                 color: levelColor(parent.parent.pStatus)
                                 font.bold: true
-                                font.pixelSize: 13
+                                font.pixelSize: 15
                                 Layout.fillWidth: true
                             }
                         }
@@ -123,7 +134,7 @@ Item {
                         text: "Check Results (" + count + " items)"
                         color: "#cbd5e1"
                         font.bold: true
-                        font.pixelSize: 14
+                        font.pixelSize: 16
                     }
 
                     ColumnLayout {
@@ -159,13 +170,13 @@ Item {
                                             border.color: levelColor(modelData.level || "info")
                                             radius: 3
                                             implicitWidth: levelText.implicitWidth + 8
-                                            implicitHeight: 20
+                                            implicitHeight: 22
                                             Text {
                                                 id: levelText
                                                 anchors.centerIn: parent
                                                 text: (modelData.level || "").toUpperCase()
                                                 color: levelColor(modelData.level || "info")
-                                                font.pixelSize: 10
+                                                font.pixelSize: 12
                                                 font.bold: true
                                             }
                                         }
@@ -174,13 +185,13 @@ Item {
                                             color: "#282d40"
                                             radius: 3
                                             implicitWidth: catText.implicitWidth + 8
-                                            implicitHeight: 20
+                                            implicitHeight: 22
                                             Text {
                                                 id: catText
                                                 anchors.centerIn: parent
                                                 text: modelData.category || ""
                                                 color: "#94a3b8"
-                                                font.pixelSize: 10
+                                                font.pixelSize: 12
                                             }
                                         }
 
@@ -188,7 +199,7 @@ Item {
                                             text: modelData.message || ""
                                             color: "#f8fafc"
                                             font.bold: true
-                                            font.pixelSize: 12
+                                            font.pixelSize: 14
                                             Layout.fillWidth: true
                                             wrapMode: Text.WordWrap
                                         }
@@ -198,7 +209,7 @@ Item {
                                         visible: modelData.detail !== undefined && modelData.detail !== ""
                                         text: modelData.detail || ""
                                         color: "#94a3b8"
-                                        font.pixelSize: 11
+                                        font.pixelSize: 13
                                         wrapMode: Text.WordWrap
                                         Layout.fillWidth: true
                                         Layout.leftMargin: 4

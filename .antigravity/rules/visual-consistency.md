@@ -11,9 +11,15 @@ These rules govern UI development, styling, and Qt Quick layout practices in Sim
 - Ensure `QQuickStyle.setStyle("Basic")` is initialized in `sim_launcher.ui` to prevent the host system from applying platform Qt Widgets / Fusion styles.
 
 ## 2. Text and Typography
-- Never use emojis as leading prefixes for button or tab text (e.g. use "Setup Wizard", "Session", "Profiles", not "🧙 Setup Wizard" or "🚀 Session").
-- Due to varying Linux fontconfig installations, emojis frequently render as invisible glyphs, missing boxes, or excessive whitespace.
+- **Strict no emojis rule**: Zero emojis anywhere in the application UI (buttons, tab labels, headers, dialogs, badges, logs, placeholders, or messages).
+- Due to varying Linux fontconfig installations, emojis frequently trigger fontconfig warnings, render as invisible glyphs, missing tofu boxes, or excessive whitespace gaps.
+- Instead of emojis, use SVG vector icons, clean semantic text badges (e.g. `[PASS]`, `[WARN]`, `[FAIL]`, `INFO`), or styled geometric indicator shapes.
 - Labels must start directly with clean text, proper capitalization, and standard padding.
+- **Font scale and hierarchy**: Maintain the increased readable font scale across all controls (+2 points compared to initial defaults):
+  - Base body and form inputs: 13–14px
+  - View and section headers: 16–22px
+  - Badges, pills, and secondary subtext: 11–13px
+  - Buttons and tabs: 14–15px (with min height 34–36px)
 
 ## 3. Layout Bounding and Sizing
 - All views, navigation bars, and headers must fit within the minimum window bounds of 850×680 without horizontal or vertical truncation.

@@ -88,7 +88,7 @@ Dialog {
                 text: "Companion Application Details"
                 color: "#00b4d8"
                 font.bold: true
-                font.pixelSize: 14
+                font.pixelSize: 16
             }
 
             // Launch Stage (Pre-launch vs Post-launch)
@@ -201,7 +201,7 @@ Dialog {
                 text: "Readiness & Lifecycle"
                 color: "#00b4d8"
                 font.bold: true
-                font.pixelSize: 14
+                font.pixelSize: 16
             }
 
             RowLayout {

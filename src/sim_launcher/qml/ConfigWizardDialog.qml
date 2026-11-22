@@ -62,7 +62,7 @@ Dialog {
                 text: "Setup Wizard"
                 color: "#00b4d8"
                 font.bold: true
-                font.pixelSize: 16
+                font.pixelSize: 18
             }
 
             Rectangle { width: 1; height: 24; color: "#2d3348" }
@@ -80,8 +80,8 @@ Dialog {
                     ]
                     delegate: Rectangle {
                         width: stepLabel.implicitWidth + 14
-                        height: 26
-                        radius: 13
+                        height: 28
+                        radius: 14
                         color: root.currentStep === index ? "#00b4d8" :
                                root.currentStep > index ? "#0e3b43" : "#1f2436"
                         border.color: root.currentStep === index ? "#38bdf8" :
@@ -95,7 +95,7 @@ Dialog {
                             color: root.currentStep === index ? "#ffffff" :
                                    root.currentStep > index ? "#38bdf8" : "#64748b"
                             font.bold: root.currentStep === index
-                            font.pixelSize: 11
+                            font.pixelSize: 13
                         }
                     }
                 }
@@ -117,13 +117,13 @@ Dialog {
                 text: "Select a Steam Game"
                 color: "#f8fafc"
                 font.bold: true
-                font.pixelSize: 16
+                font.pixelSize: 18
             }
 
             Text {
                 text: "Choose an installed Steam game (both native Linux and Proton titles are shown), or enter an App ID manually:"
                 color: "#94a3b8"
-                font.pixelSize: 12
+                font.pixelSize: 14
             }
 
             RowLayout {
@@ -132,7 +132,7 @@ Dialog {
 
                 TextField {
                     id: gameSearchField
-                    placeholderText: "🔍 Filter games by name or App ID…"
+                    placeholderText: "Filter games by name or App ID…"
                     Layout.fillWidth: true
                     color: "#f8fafc"
                     background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
@@ -211,7 +211,7 @@ Dialog {
                                 text: modelData.name || ""
                                 color: "#f8fafc"
                                 font.bold: isSelected
-                                font.pixelSize: 13
+                                font.pixelSize: 15
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                             }
@@ -221,13 +221,13 @@ Dialog {
                                 color: "#3730a3"
                                 radius: 3
                                 implicitWidth: toolText.implicitWidth + 8
-                                implicitHeight: 18
+                                implicitHeight: 20
                                 Text {
                                     id: toolText
                                     anchors.centerIn: parent
                                     text: "Tool/Runtime"
                                     color: "#c7d2fe"
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     font.bold: true
                                 }
                             }
@@ -236,14 +236,14 @@ Dialog {
                                 color: "#1e2436"
                                 radius: 3
                                 implicitWidth: appIdText.implicitWidth + 10
-                                implicitHeight: 20
+                                implicitHeight: 22
                                 Text {
                                     id: appIdText
                                     anchors.centerIn: parent
                                     text: "App ID: " + (modelData.app_id || "")
                                     color: "#94a3b8"
                                     font.family: "Monospace"
-                                    font.pixelSize: 11
+                                    font.pixelSize: 13
                                 }
                             }
                         }
@@ -285,13 +285,13 @@ Dialog {
                 text: "Companion Applications"
                 color: "#f8fafc"
                 font.bold: true
-                font.pixelSize: 16
+                font.pixelSize: 18
             }
 
             Text {
                 text: "Select companion apps to launch before or after the simulator (telemetry, overlays, FFB, wheel tools):"
                 color: "#94a3b8"
-                font.pixelSize: 12
+                font.pixelSize: 14
             }
 
             // Companion Input Box
@@ -431,7 +431,7 @@ Dialog {
                 text: "Configured Companions (" + root.wizardCompanions.length + "):"
                 color: "#94a3b8"
                 font.bold: true
-                font.pixelSize: 12
+                font.pixelSize: 14
             }
 
             Rectangle {
@@ -466,13 +466,13 @@ Dialog {
                                 border.width: 1
                                 radius: 3
                                 implicitWidth: compStageText.implicitWidth + 8
-                                implicitHeight: 20
+                                implicitHeight: 22
                                 Text {
                                     id: compStageText
                                     anchors.centerIn: parent
                                     text: modelData.stage === "before" ? "Pre-launch" : "Post-launch"
                                     color: modelData.stage === "before" ? "#38bdf8" : "#c084fc"
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     font.bold: true
                                 }
                             }
@@ -489,7 +489,7 @@ Dialog {
                                 text: (modelData.command_executable || "") + " " + ((modelData.command_args || []).join(" "))
                                 color: "#cbd5e1"
                                 font.family: "Monospace"
-                                font.pixelSize: 11
+                                font.pixelSize: 13
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                             }
@@ -520,7 +520,7 @@ Dialog {
                 text: "Simulator Wrappers"
                 color: "#f8fafc"
                 font.bold: true
-                font.pixelSize: 16
+                font.pixelSize: 18
             }
 
             // Explanation box for outermost-to-innermost ordering
@@ -539,19 +539,32 @@ Dialog {
                     spacing: 4
 
                     RowLayout {
-                        Text { text: "ℹ️"; font.pixelSize: 14 }
+                        spacing: 6
+                        Rectangle {
+                            width: 18
+                            height: 18
+                            radius: 9
+                            color: "#2563eb"
+                            Text {
+                                anchors.centerIn: parent
+                                text: "i"
+                                color: "#ffffff"
+                                font.bold: true
+                                font.pixelSize: 12
+                            }
+                        }
                         Text {
                             text: "How Simulator Wrapper Ordering Works:"
                             color: "#60a5fa"
                             font.bold: true
-                            font.pixelSize: 12
+                            font.pixelSize: 14
                         }
                     }
 
                     Text {
                         text: "Wrappers wrap each other in order from outermost to innermost:\n• Wrapper #1 is executed first and wraps all subsequent wrappers (e.g. bwrap sandbox).\n• Wrapper #2 runs inside #1 (e.g. irffb-proton FFB translation or gamemoderun).\n• The innermost wrapper runs the game executable directly."
                         color: "#cbd5e1"
-                        font.pixelSize: 11
+                        font.pixelSize: 13
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
@@ -628,7 +641,7 @@ Dialog {
                 text: "Wrapper Chain (" + root.wizardWrappers.length + "):"
                 color: "#94a3b8"
                 font.bold: true
-                font.pixelSize: 12
+                font.pixelSize: 14
             }
 
             Rectangle {
@@ -663,7 +676,7 @@ Dialog {
                                 border.width: 1
                                 radius: 3
                                 implicitWidth: wBadgeText.implicitWidth + 8
-                                implicitHeight: 20
+                                implicitHeight: 22
                                 Text {
                                     id: wBadgeText
                                     anchors.centerIn: parent
@@ -671,7 +684,7 @@ Dialog {
                                           index === root.wizardWrappers.length - 1 ? ("#" + (index + 1) + " (Innermost)") : ("#" + (index + 1))
                                     color: index === 0 ? "#93c5fd" : "#94a3b8"
                                     font.bold: true
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                 }
                             }
 
@@ -687,7 +700,7 @@ Dialog {
                                 text: (modelData.args || []).join(" ")
                                 color: "#cbd5e1"
                                 font.family: "Monospace"
-                                font.pixelSize: 11
+                                font.pixelSize: 13
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                             }
@@ -746,7 +759,7 @@ Dialog {
                 text: "Environment Variables"
                 color: "#f8fafc"
                 font.bold: true
-                font.pixelSize: 16
+                font.pixelSize: 18
             }
 
             // Recommended presets
@@ -757,7 +770,7 @@ Dialog {
                 Text {
                     text: "Recommended popular gaming & simulation variables (click to add):"
                     color: "#00b4d8"
-                    font.pixelSize: 12
+                    font.pixelSize: 14
                     font.bold: true
                 }
 
@@ -779,7 +792,7 @@ Dialog {
                             delegate: SimButton {
                                 text: "+ " + modelData.key + "=" + modelData.value
                                 implicitHeight: 28
-                                font.pixelSize: 11
+                                font.pixelSize: 13
                                 ToolTip.visible: hovered
                                 ToolTip.text: modelData.desc || ""
                                 ToolTip.delay: 300
@@ -930,13 +943,13 @@ Dialog {
                 text: "Review & Create Profile"
                 color: "#f8fafc"
                 font.bold: true
-                font.pixelSize: 16
+                font.pixelSize: 18
             }
 
             Text {
                 text: "Review your configuration summary before creating the simulator profile:"
                 color: "#94a3b8"
-                font.pixelSize: 12
+                font.pixelSize: 14
             }
 
             RowLayout {
@@ -972,7 +985,7 @@ Dialog {
                         // Game info
                         RowLayout {
                             spacing: 8
-                            Text { text: "🎮 Target Game:"; color: "#00b4d8"; font.bold: true }
+                            Text { text: "Target Game:"; color: "#00b4d8"; font.bold: true }
                             Text { text: (root.selectedGameName || "Custom") + " (App ID: " + (root.selectedAppId || "none") + ")"; color: "#f8fafc" }
                         }
 
@@ -981,14 +994,14 @@ Dialog {
                             spacing: 4
                             RowLayout {
                                 spacing: 8
-                                Text { text: "📦 Companions (" + root.wizardCompanions.length + "):"; color: "#00b4d8"; font.bold: true }
+                                Text { text: "Companions (" + root.wizardCompanions.length + "):"; color: "#00b4d8"; font.bold: true }
                             }
                             Repeater {
                                 model: root.wizardCompanions
                                 delegate: Text {
                                     text: "  • [" + (modelData.stage === "before" ? "Pre-launch" : "Post-launch") + "] " + modelData.name + ": " + modelData.command_executable
                                     color: "#cbd5e1"
-                                    font.pixelSize: 11
+                                    font.pixelSize: 13
                                 }
                             }
                         }
@@ -998,14 +1011,14 @@ Dialog {
                             spacing: 4
                             RowLayout {
                                 spacing: 8
-                                Text { text: "🛡️ Simulator Wrappers (" + root.wizardWrappers.length + "):"; color: "#00b4d8"; font.bold: true }
+                                Text { text: "Simulator Wrappers (" + root.wizardWrappers.length + "):"; color: "#00b4d8"; font.bold: true }
                             }
                             Repeater {
                                 model: root.wizardWrappers
                                 delegate: Text {
                                     text: "  #" + (index + 1) + " " + modelData.executable + " " + (modelData.args || []).join(" ")
                                     color: "#cbd5e1"
-                                    font.pixelSize: 11
+                                    font.pixelSize: 13
                                 }
                             }
                         }
@@ -1015,14 +1028,14 @@ Dialog {
                             spacing: 4
                             RowLayout {
                                 spacing: 8
-                                Text { text: "⚙️ Environment Variables (" + root.wizardEnv.length + "):"; color: "#00b4d8"; font.bold: true }
+                                Text { text: "Environment Variables (" + root.wizardEnv.length + "):"; color: "#00b4d8"; font.bold: true }
                             }
                             Repeater {
                                 model: root.wizardEnv
                                 delegate: Text {
                                     text: "  • " + modelData.key + "=" + (modelData.is_unset ? "(Unset)" : modelData.value)
                                     color: "#cbd5e1"
-                                    font.pixelSize: 11
+                                    font.pixelSize: 13
                                 }
                             }
                         }

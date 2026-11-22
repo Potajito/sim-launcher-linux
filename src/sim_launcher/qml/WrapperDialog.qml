@@ -46,7 +46,7 @@ Dialog {
         Text {
             text: "Wrappers wrap the simulator execution outermost first."
             color: "#94a3b8"
-            font.pixelSize: 12
+            font.pixelSize: 14
             wrapMode: Text.WordWrap
             Layout.fillWidth: true
         }

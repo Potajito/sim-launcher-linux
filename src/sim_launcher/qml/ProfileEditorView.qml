@@ -31,7 +31,7 @@ Item {
                         text: "Profiles"
                         color: "#f8fafc"
                         font.bold: true
-                        font.pixelSize: 15
+                        font.pixelSize: 17
                     }
                     Item { Layout.fillWidth: true }
                     SimButton {
@@ -78,7 +78,7 @@ Item {
                                     text: modelData.name || ""
                                     color: "#f8fafc"
                                     font.bold: root.ctrl && modelData.id === root.ctrl.currentProfileId
-                                    font.pixelSize: 13
+                                    font.pixelSize: 15
                                     elide: Text.ElideRight
                                     Layout.fillWidth: true
                                 }
@@ -86,13 +86,13 @@ Item {
                                     visible: modelData.is_legacy || false
                                     color: "#312e81"
                                     radius: 3
-                                    implicitWidth: 44
-                                    implicitHeight: 16
+                                    implicitWidth: 50
+                                    implicitHeight: 18
                                     Text {
                                         anchors.centerIn: parent
                                         text: "Default"
                                         color: "#a5b4fc"
-                                        font.pixelSize: 9
+                                        font.pixelSize: 11
                                         font.bold: true
                                     }
                                 }
@@ -101,7 +101,7 @@ Item {
                             Text {
                                 text: "Steam App: " + (modelData.app_id || "none")
                                 color: "#64748b"
-                                font.pixelSize: 11
+                                font.pixelSize: 13
                             }
                         }
                     }
@@ -168,7 +168,7 @@ Item {
                         text: (root.ctrl && root.ctrl.currentProfileName) ? root.ctrl.currentProfileName : "Profile Editor"
                         color: "#f8fafc"
                         font.bold: true
-                        font.pixelSize: 18
+                        font.pixelSize: 20
                     }
 
                     Rectangle {
@@ -176,13 +176,13 @@ Item {
                         color: "#78350f"
                         radius: 4
                         implicitWidth: dirtyText.implicitWidth + 8
-                        implicitHeight: 20
+                        implicitHeight: 22
                         Text {
                             id: dirtyText
                             anchors.centerIn: parent
                             text: "Unsaved changes"
                             color: "#fde68a"
-                            font.pixelSize: 11
+                            font.pixelSize: 13
                         }
                     }
 
@@ -204,7 +204,7 @@ Item {
                         if (msg.indexOf("not saved") !== -1 || msg.indexOf("Error") !== -1) return "#f87171"
                         return "#94a3b8"
                     }
-                    font.pixelSize: 12
+                    font.pixelSize: 14
                     elide: Text.ElideRight
                     Layout.fillWidth: true
                 }
@@ -304,7 +304,7 @@ Item {
                             Text {
                                 text: "Companion Applications (launch before simulator request or after launch; ordered by execution):"
                                 color: "#94a3b8"
-                                font.pixelSize: 12
+                                font.pixelSize: 14
                             }
                             Item { Layout.fillWidth: true }
                             SimButton {
@@ -340,7 +340,7 @@ Item {
                                         border.width: 1
                                         radius: 4
                                         implicitWidth: stageText.implicitWidth + 12
-                                        implicitHeight: 22
+                                        implicitHeight: 24
 
                                         MouseArea {
                                             anchors.fill: parent
@@ -356,7 +356,7 @@ Item {
                                             anchors.centerIn: parent
                                             text: modelData.stage === "before" ? "Pre-launch" : "Post-launch"
                                             color: modelData.stage === "before" ? "#38bdf8" : "#c084fc"
-                                            font.pixelSize: 10
+                                            font.pixelSize: 12
                                             font.bold: true
                                         }
                                     }
@@ -375,7 +375,7 @@ Item {
                                         text: (modelData.command_executable || "") + " " + ((modelData.command_args || []).join(" "))
                                         color: "#cbd5e1"
                                         font.family: "Monospace"
-                                        font.pixelSize: 11
+                                        font.pixelSize: 13
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
@@ -385,13 +385,13 @@ Item {
                                         color: modelData.required ? "#3b1e22" : "#212a3d"
                                         radius: 3
                                         implicitWidth: reqMergedText.implicitWidth + 8
-                                        implicitHeight: 18
+                                        implicitHeight: 22
                                         Text {
                                             id: reqMergedText
                                             anchors.centerIn: parent
                                             text: modelData.required ? "Required" : "Optional"
                                             color: modelData.required ? "#fca5a5" : "#93c5fd"
-                                            font.pixelSize: 10
+                                            font.pixelSize: 12
                                         }
                                     }
 
@@ -449,22 +449,32 @@ Item {
                                 spacing: 4
 
                                 RowLayout {
-                                    Text {
-                                        text: "ℹ️"
-                                        font.pixelSize: 14
+                                    spacing: 6
+                                    Rectangle {
+                                        width: 18
+                                        height: 18
+                                        radius: 9
+                                        color: "#2563eb"
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "i"
+                                            color: "#ffffff"
+                                            font.bold: true
+                                            font.pixelSize: 12
+                                        }
                                     }
                                     Text {
                                         text: "Wrapper Execution Order (Outermost to Innermost):"
                                         color: "#60a5fa"
                                         font.bold: true
-                                        font.pixelSize: 12
+                                        font.pixelSize: 14
                                     }
                                 }
 
                                 Text {
                                     text: "Wrappers nest in order. Wrapper #1 runs first and wraps Wrapper #2, which wraps Wrapper #3, which ultimately executes the simulator binary.\nExample: #1 'bwrap' (sandbox) → #2 'irffb-proton' (input/FFB) → Simulator (iRacingSim64DX11.exe)."
                                     color: "#cbd5e1"
-                                    font.pixelSize: 11
+                                    font.pixelSize: 13
                                     wrapMode: Text.WordWrap
                                     Layout.fillWidth: true
                                 }
@@ -476,7 +486,7 @@ Item {
                             Text {
                                 text: "Configured Wrappers:"
                                 color: "#94a3b8"
-                                font.pixelSize: 12
+                                font.pixelSize: 14
                             }
                             Item { Layout.fillWidth: true }
                             SimButton {
@@ -512,7 +522,7 @@ Item {
                                         border.width: 1
                                         radius: 3
                                         implicitWidth: wrapNumText.implicitWidth + 10
-                                        implicitHeight: 22
+                                        implicitHeight: 24
                                         Text {
                                             id: wrapNumText
                                             anchors.centerIn: parent
@@ -520,7 +530,7 @@ Item {
                                                   (root.ctrl && index === root.ctrl.currentProfileWrappers.length - 1) ? ("#" + (index + 1) + " (Innermost)") : ("#" + (index + 1))
                                             color: index === 0 ? "#93c5fd" : "#94a3b8"
                                             font.bold: true
-                                            font.pixelSize: 10
+                                            font.pixelSize: 12
                                         }
                                     }
 
@@ -536,7 +546,7 @@ Item {
                                         text: (modelData.args || []).join(" ")
                                         color: "#cbd5e1"
                                         font.family: "Monospace"
-                                        font.pixelSize: 11
+                                        font.pixelSize: 13
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
@@ -587,7 +597,7 @@ Item {
                             Text {
                                 text: "Recommended popular environment variables (click to add/apply):"
                                 color: "#00b4d8"
-                                font.pixelSize: 12
+                                font.pixelSize: 14
                                 font.bold: true
                             }
 
@@ -609,7 +619,7 @@ Item {
                                         delegate: SimButton {
                                             text: "+ " + modelData.key + "=" + modelData.value
                                             implicitHeight: 28
-                                            font.pixelSize: 11
+                                            font.pixelSize: 13
                                             ToolTip.visible: hovered
                                             ToolTip.text: modelData.desc || ""
                                             ToolTip.delay: 300
@@ -625,7 +635,7 @@ Item {
                             Text {
                                 text: "Configured Variables (\"\" means empty string; Unset removes variable from environment):"
                                 color: "#94a3b8"
-                                font.pixelSize: 12
+                                font.pixelSize: 14
                                 Layout.fillWidth: true
                                 elide: Text.ElideRight
                             }
@@ -702,7 +712,7 @@ Item {
                             Text {
                                 text: "Direct JSON representation (edits stay synchronized with visual tabs):"
                                 color: "#94a3b8"
-                                font.pixelSize: 12
+                                font.pixelSize: 14
                             }
                             Item { Layout.fillWidth: true }
                             SimButton {
@@ -720,7 +730,7 @@ Item {
                                 id: jsonEditor
                                 text: (root.ctrl && root.ctrl.currentProfileJson) ? root.ctrl.currentProfileJson : ""
                                 font.family: "Monospace"
-                                font.pixelSize: 11
+                                font.pixelSize: 13
                                 color: "#f8fafc"
                                 background: Rectangle { color: "#0f1118"; border.color: "#282d40"; radius: 4 }
                             }

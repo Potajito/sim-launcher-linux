@@ -8,8 +8,8 @@ Button {
     property string variant: "secondary"
     property color customColor: "transparent"
 
-    implicitHeight: 32
-    font.pixelSize: 12
+    implicitHeight: 34
+    font.pixelSize: 14
     font.bold: variant === "primary" || variant === "danger"
 
     contentItem: Text {

@@ -56,20 +56,20 @@ Item {
                                     text: (root.ctrl && root.ctrl.currentProfileName) ? root.ctrl.currentProfileName : "No Profile Selected"
                                     color: "#f8fafc"
                                     font.bold: true
-                                    font.pixelSize: 20
+                                    font.pixelSize: 22
                                 }
                                 Rectangle {
                                     color: "#212433"
                                     border.color: "#373e54"
                                     radius: 4
                                     implicitWidth: appBadgeText.implicitWidth + 12
-                                    implicitHeight: 22
+                                    implicitHeight: 24
                                     Text {
                                         id: appBadgeText
                                         anchors.centerIn: parent
                                         text: "App ID: " + (root.ctrl && root.ctrl.currentProfileAppId ? root.ctrl.currentProfileAppId : "—")
                                         color: "#94a3b8"
-                                        font.pixelSize: 11
+                                        font.pixelSize: 13
                                     }
                                 }
                             }
@@ -81,7 +81,7 @@ Item {
                                     return (beforeLen + afterLen) + " companion(s) • " + wrapLen + " wrapper(s)"
                                 }
                                 color: "#64748b"
-                                font.pixelSize: 12
+                                font.pixelSize: 14
                             }
                         }
 
@@ -116,7 +116,7 @@ Item {
                                     text: parent.parent.curState.toUpperCase().replace("_", " ")
                                     color: statusColor(parent.parent.curState)
                                     font.bold: true
-                                    font.pixelSize: 12
+                                    font.pixelSize: 14
                                 }
                             }
                         }
@@ -136,7 +136,7 @@ Item {
                             anchors.margins: 10
                             text: (root.ctrl && root.ctrl.sessionStateDesc) ? root.ctrl.sessionStateDesc : ""
                             color: "#cbd5e1"
-                            font.pixelSize: 13
+                            font.pixelSize: 15
                             wrapMode: Text.WordWrap
                         }
                     }
@@ -151,7 +151,7 @@ Item {
                             text: "Launch Simulator"
                             enabled: root.ctrl ? !root.ctrl.sessionActive : false
                             font.bold: true
-                            font.pixelSize: 14
+                            font.pixelSize: 16
                             implicitHeight: 44
                             Layout.fillWidth: true
                             contentItem: Text {
@@ -231,12 +231,24 @@ Item {
 
                     RowLayout {
                         spacing: 8
-                        Text { text: "⚠️"; font.pixelSize: 18 }
+                        Rectangle {
+                            width: 20
+                            height: 20
+                            radius: 10
+                            color: "#f59e0b"
+                            Text {
+                                anchors.centerIn: parent
+                                text: "!"
+                                color: "#141620"
+                                font.bold: true
+                                font.pixelSize: 13
+                            }
+                        }
                         Text {
                             text: "Game / Bridge State is Uncertain"
                             color: "#fbbf24"
                             font.bold: true
-                            font.pixelSize: 14
+                            font.pixelSize: 16
                         }
                     }
 
@@ -244,7 +256,7 @@ Item {
                         text: "A Steam launch request was issued, but the launcher cannot reliably determine if the game has exited in Steam or Wine.\n" +
                               "Please check Steam or your game window. When you are finished and the game has closed, click 'End Session & Clean Up' to stop companion applications according to your policy."
                         color: "#fde68a"
-                        font.pixelSize: 12
+                        font.pixelSize: 14
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                     }
@@ -270,7 +282,7 @@ Item {
                         text: "Step Execution Pipeline"
                         color: "#cbd5e1"
                         font.bold: true
-                        font.pixelSize: 14
+                        font.pixelSize: 16
                     }
 
                     ColumnLayout {
@@ -306,15 +318,15 @@ Item {
                                         text: modelData.name || ""
                                         color: "#f8fafc"
                                         font.bold: true
-                                        font.pixelSize: 12
+                                        font.pixelSize: 14
                                         Layout.preferredWidth: 160
                                     }
 
                                     Rectangle {
                                         color: "#282d3f"
                                         radius: 3
-                                        implicitWidth: statusPill.implicitWidth + 8
-                                        implicitHeight: 18
+                                        implicitWidth: statusPill.implicitWidth + 10
+                                        implicitHeight: 22
                                         Text {
                                             id: statusPill
                                             anchors.centerIn: parent
@@ -323,7 +335,7 @@ Item {
                                                    modelData.status === "running" ? "#00b4d8" :
                                                    modelData.status === "failed" ? "#ef4444" :
                                                    modelData.status === "skipped" ? "#eab308" : "#94a3b8"
-                                            font.pixelSize: 10
+                                            font.pixelSize: 12
                                             font.bold: true
                                         }
                                     }
@@ -331,7 +343,7 @@ Item {
                                     Text {
                                         text: modelData.detail || ""
                                         color: "#94a3b8"
-                                        font.pixelSize: 11
+                                        font.pixelSize: 13
                                         elide: Text.ElideRight
                                         Layout.fillWidth: true
                                     }
@@ -362,7 +374,7 @@ Item {
                             text: "Diagnostics Log"
                             color: "#cbd5e1"
                             font.bold: true
-                            font.pixelSize: 14
+                            font.pixelSize: 16
                         }
                         Item { Layout.fillWidth: true }
                         SimButton {
@@ -398,7 +410,7 @@ Item {
                                        modelData.indexOf("warning") !== -1 ? "#fbbf24" :
                                        modelData.indexOf("accepted") !== -1 || modelData.indexOf("finished with outcome: finished") !== -1 ? "#34d399" : "#cbd5e1"
                                 font.family: "Monospace"
-                                font.pixelSize: 11
+                                font.pixelSize: 13
                                 wrapMode: Text.WordWrap
                                 width: logList.width - 16
                             }
