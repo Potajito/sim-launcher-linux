@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Explicit version to release (e.g. 0.2, 1.0). Leave empty to bump by 0.1 automatically.'
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -15,11 +21,21 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python 3.13
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
+
+      - name: Determine release version
+        id: versioning
+        env:
+          MANUAL_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          git fetch --tags --force
+          python3 tools/determine_release_version.py
 
       - name: Install AppImage build tools
         run: |
@@ -41,17 +57,21 @@ jobs:
           test "$status" -eq 124
           ! grep -E 'QML load errors:|Traceback \(most recent call last\)|module ".*" is not installed' smoke.log
 
-      - name: Publish commit release
+      - name: Publish release
+        if: steps.versioning.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: main-${{ github.sha }}
+          RELEASE_TAG: ${{ steps.versioning.outputs.tag }}
+          RELEASE_VERSION: ${{ steps.versioning.outputs.version }}
+          RELEASE_REASON: ${{ steps.versioning.outputs.reason }}
           RELEASE_ASSET: dist/Sim_Launcher-x86_64.AppImage
         run: |
           notes_file=$(mktemp)
           cat > "$notes_file" <<EOF
-          Automated AppImage build from commit $GITHUB_SHA.
+          Sim Launcher $RELEASE_VERSION ($RELEASE_TAG)
 
-          This is an automated build from the main branch.
+          - Build commit: $GITHUB_SHA
+          - Release note: $RELEASE_REASON
           EOF
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" "$RELEASE_ASSET" \
@@ -61,6 +81,6 @@ jobs:
             gh release create "$RELEASE_TAG" "$RELEASE_ASSET" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
-              --title "Main build ${GITHUB_SHA:0:12}" \
+              --title "$RELEASE_VERSION" \
               --notes-file "$notes_file"
           fi

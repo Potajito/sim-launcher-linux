@@ -6,10 +6,12 @@
 - Give the worker relevant context and clear file ownership. The lead remains responsible for coordinating shared edits, verifying the result, and completing the overall task.
 - If the requested custom agent is unavailable, explain that limitation instead of claiming that a differently configured worker is Luna.
 
-## AppImage release automation
+## AppImage release automation and versioning
 
-- A push to `main` builds the x86_64 AppImage and publishes a GitHub release for that commit. Keep the workflow's asset path aligned with `tools/build_appimage.sh`.
-- The workflow uses the repository's `GITHUB_TOKEN` with `contents: write`; do not add long-lived credentials. Releases use commit-specific tags so builds remain traceable.
+- A push or merge to `main` builds the x86_64 AppImage and publishes a GitHub release for that commit. Keep the workflow's asset path aligned with `tools/build_appimage.sh`.
+- The release version follows `.antigravity/rules/versioning.md`: baseline is `0.1` (`v0.1`), and every merge/release to `main` automatically bumps the version by `0.1` (e.g. `0.1` -> `0.2` -> `0.3`) unless told otherwise.
+- Overrides include commit message directives (`[version: X.Y]`, `[bump: major]`, `[bump: patch]`, `[skip release]`), pre-existing git tags on HEAD, or manual `workflow_dispatch` inputs.
+- The workflow uses the repository's `GITHUB_TOKEN` with `contents: write`; do not add long-lived credentials. Tag format is `v<MAJOR>.<MINOR>` and release title is `<MAJOR>.<MINOR>`.
 
 ## Purpose and scope
 

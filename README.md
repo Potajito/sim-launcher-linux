@@ -29,4 +29,4 @@ For the provided Debian 13 Distrobox, run `distrobox enter lapr-debian13 -- bash
 
 The AppImage packages the desktop launcher; Steam still needs the separately installed, stable host bridge described in [Steam integration](docs/steam-integration.md). Moving or removing the image does not install or update that bridge. AppImage packaging has not itself established live Steam, device, or simulator compatibility.
 
-Pushes to `main` also build and smoke-test the AppImage in GitHub Actions, then publish it in a commit-specific GitHub release.
+Pushes to `main` also build and smoke-test the AppImage in GitHub Actions, then publish a versioned GitHub release (starting at `0.1`, bumping by `0.1` per merge/release unless explicitly overridden).
