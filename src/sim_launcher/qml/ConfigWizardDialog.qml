@@ -9,6 +9,10 @@ Dialog {
     width: 760
     height: 640
     anchors.centerIn: parent
+    topPadding: 16
+    bottomPadding: 16
+    leftPadding: 24
+    rightPadding: 24
 
     background: Rectangle {
         color: "#141722"
@@ -47,6 +51,7 @@ Dialog {
     }
 
     header: Rectangle {
+        id: wizHeader
         width: root.width
         height: 64
         color: "#181c2b"
@@ -104,8 +109,8 @@ Dialog {
     }
 
     contentItem: StackLayout {
+        id: wizStack
         currentIndex: root.currentStep
-        anchors.fill: parent
 
         // ==========================================
         // STEP 1: Select Steam Game
@@ -128,10 +133,15 @@ Dialog {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 10
+                Layout.topMargin: 14
+                Layout.bottomMargin: 8
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                spacing: 12
 
                 TextField {
                     id: gameSearchField
+                    Layout.alignment: Qt.AlignVCenter
                     placeholderText: "Filter games by name or App ID…"
                     placeholderTextColor: "#64748b"
                     Layout.fillWidth: true
@@ -139,7 +149,9 @@ Dialog {
                     font.pixelSize: 14
                     leftPadding: 12
                     rightPadding: 12
-                    verticalAlignment: Text.AlignVCenter
+                    topPadding: 0
+                    bottomPadding: 0
+                    verticalAlignment: TextInput.AlignVCenter
                     selectByMouse: true
                     color: "#f8fafc"
                     background: Rectangle {
@@ -152,6 +164,7 @@ Dialog {
 
                 CheckBox {
                     id: showToolsCheck
+                    Layout.alignment: Qt.AlignVCenter
                     text: "Show runtimes & tools"
                     checked: false
                     font.pixelSize: 13
@@ -160,7 +173,7 @@ Dialog {
                         font: showToolsCheck.font
                         color: "#cbd5e1"
                         verticalAlignment: Text.AlignVCenter
-                        leftPadding: showToolsCheck.indicator.width + 6
+                        leftPadding: showToolsCheck.indicator.width + 8
                     }
                 }
             }
@@ -168,6 +181,9 @@ Dialog {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                Layout.bottomMargin: 4
                 color: "#10121a"
                 border.color: "#282c3f"
                 border.width: 1
@@ -274,12 +290,29 @@ Dialog {
             // Manual fallback inputs
             RowLayout {
                 Layout.fillWidth: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                Layout.bottomMargin: 4
                 spacing: 8
-                Text { text: "Manual Entry:"; color: "#cbd5e1"; font.bold: true }
+                Text {
+                    text: "Manual Entry:"
+                    color: "#cbd5e1"
+                    font.bold: true
+                    Layout.alignment: Qt.AlignVCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
                 TextField {
                     id: manualAppIdField
                     placeholderText: "App ID (e.g. 266410)"
                     Layout.preferredWidth: 140
+                    Layout.alignment: Qt.AlignVCenter
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    topPadding: 0
+                    bottomPadding: 0
+                    verticalAlignment: TextInput.AlignVCenter
                     color: "#f8fafc"
                     background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
                     onTextEdited: root.selectedAppId = text.trim()
@@ -288,6 +321,14 @@ Dialog {
                     id: manualNameField
                     placeholderText: "Game Name (e.g. iRacing)"
                     Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    topPadding: 0
+                    bottomPadding: 0
+                    verticalAlignment: TextInput.AlignVCenter
                     color: "#f8fafc"
                     background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
                     onTextEdited: root.selectedGameName = text.trim()
@@ -317,6 +358,8 @@ Dialog {
             // Companion Input Box
             Rectangle {
                 Layout.fillWidth: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
                 implicitHeight: compForm.implicitHeight + 16
                 color: "#181d2c"
                 border.color: "#2e3346"
@@ -530,6 +573,9 @@ Dialog {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                Layout.bottomMargin: 4
                 color: "#10121a"
                 border.color: "#282c3f"
                 border.width: 1
@@ -619,11 +665,11 @@ Dialog {
             // Explanation box for outermost-to-innermost ordering
             Rectangle {
                 Layout.fillWidth: true
-                Layout.topMargin: 10
-                Layout.bottomMargin: 8
-                Layout.leftMargin: 4
-                Layout.rightMargin: 4
-                implicitHeight: wizWrapHelp.implicitHeight + 24
+                Layout.topMargin: 14
+                Layout.bottomMargin: 10
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                implicitHeight: wizWrapHelp.implicitHeight + 32
                 color: "#182234"
                 border.color: "#2563eb"
                 border.width: 1
@@ -631,12 +677,13 @@ Dialog {
 
                 ColumnLayout {
                     id: wizWrapHelp
-                    anchors.fill: parent
-                    anchors.topMargin: 12
-                    anchors.bottomMargin: 12
-                    anchors.leftMargin: 16
-                    anchors.rightMargin: 16
-                    spacing: 6
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.topMargin: 16
+                    anchors.leftMargin: 24
+                    anchors.rightMargin: 24
+                    spacing: 8
 
                     RowLayout {
                         spacing: 8
@@ -674,6 +721,8 @@ Dialog {
             // Wrapper input form
             Rectangle {
                 Layout.fillWidth: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
                 implicitHeight: wrapForm.implicitHeight + 16
                 color: "#181d2c"
                 border.color: "#2e3346"
@@ -775,6 +824,9 @@ Dialog {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                Layout.bottomMargin: 4
                 color: "#10121a"
                 border.color: "#282c3f"
                 border.width: 1
@@ -893,9 +945,11 @@ Dialog {
             // Recommended presets (2 Columns)
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 6
-                Layout.topMargin: 2
-                Layout.bottomMargin: 4
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                Layout.topMargin: 14
+                Layout.bottomMargin: 8
+                spacing: 10
 
                 Text {
                     text: "Recommended popular gaming & simulation variables (click to add):"
@@ -906,9 +960,10 @@ Dialog {
 
                 GridLayout {
                     columns: 2
-                    columnSpacing: 8
-                    rowSpacing: 6
+                    columnSpacing: 10
+                    rowSpacing: 8
                     Layout.fillWidth: true
+                    Layout.topMargin: 4
 
                     Repeater {
                         model: (typeof controller !== "undefined" && controller && controller.recommendedEnvVars) ? controller.recommendedEnvVars : []
@@ -944,20 +999,25 @@ Dialog {
             // Custom variable input
             RowLayout {
                 Layout.fillWidth: true
-                Layout.leftMargin: 2
-                Layout.rightMargin: 2
-                spacing: 8
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                Layout.topMargin: 8
+                Layout.bottomMargin: 8
+                spacing: 10
 
                 TextField {
                     id: wizEnvKey
                     placeholderText: "VARIABLE_NAME"
                     placeholderTextColor: "#64748b"
                     Layout.preferredWidth: 180
+                    Layout.alignment: Qt.AlignVCenter
                     implicitHeight: 36
                     font.pixelSize: 14
                     leftPadding: 12
                     rightPadding: 12
-                    verticalAlignment: Text.AlignVCenter
+                    topPadding: 0
+                    bottomPadding: 0
+                    verticalAlignment: TextInput.AlignVCenter
                     selectByMouse: true
                     color: "#f8fafc"
                     background: Rectangle {
@@ -968,7 +1028,13 @@ Dialog {
                     }
                 }
 
-                Text { text: "="; color: "#64748b"; font.bold: true; font.pixelSize: 14 }
+                Text {
+                    text: "="
+                    color: "#64748b"
+                    font.bold: true
+                    font.pixelSize: 14
+                    Layout.alignment: Qt.AlignVCenter
+                }
 
                 TextField {
                     id: wizEnvVal
@@ -976,11 +1042,14 @@ Dialog {
                     placeholderTextColor: "#64748b"
                     enabled: !wizEnvUnset.checked
                     Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
                     implicitHeight: 36
                     font.pixelSize: 14
                     leftPadding: 12
                     rightPadding: 12
-                    verticalAlignment: Text.AlignVCenter
+                    topPadding: 0
+                    bottomPadding: 0
+                    verticalAlignment: TextInput.AlignVCenter
                     selectByMouse: true
                     color: "#f8fafc"
                     background: Rectangle {
@@ -993,6 +1062,7 @@ Dialog {
 
                 CheckBox {
                     id: wizEnvUnset
+                    Layout.alignment: Qt.AlignVCenter
                     text: "Unset"
                     font.pixelSize: 13
                     contentItem: Text {
@@ -1007,6 +1077,7 @@ Dialog {
                 SimButton {
                     text: "+ Add"
                     variant: "primary"
+                    Layout.alignment: Qt.AlignVCenter
                     implicitHeight: 36
                     implicitWidth: 80
                     onClicked: {
@@ -1037,6 +1108,9 @@ Dialog {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                Layout.bottomMargin: 6
                 color: "#10121a"
                 border.color: "#282c3f"
                 border.width: 1
@@ -1046,8 +1120,10 @@ Dialog {
                 ListView {
                     id: addedEnvList
                     anchors.fill: parent
-                    anchors.margins: 4
-                    spacing: 4
+                    anchors.margins: 8
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
+                    spacing: 6
                     model: root.wizardEnv
                     delegate: Rectangle {
                         width: addedEnvList.width
@@ -1057,11 +1133,11 @@ Dialog {
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 12
-                            anchors.rightMargin: 12
+                            anchors.leftMargin: 16
+                            anchors.rightMargin: 16
                             anchors.topMargin: 4
                             anchors.bottomMargin: 4
-                            spacing: 8
+                            spacing: 12
 
                             Text {
                                 text: modelData.key || ""
@@ -1116,24 +1192,34 @@ Dialog {
 
             RowLayout {
                 Layout.fillWidth: true
-                Layout.topMargin: 6
-                Layout.bottomMargin: 6
-                Layout.leftMargin: 2
-                Layout.rightMargin: 2
+                Layout.topMargin: 12
+                Layout.bottomMargin: 12
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
                 spacing: 12
 
-                Text { text: "Profile Name:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 120 }
+                Text {
+                    text: "Profile Name:"
+                    color: "#cbd5e1"
+                    font.pixelSize: 14
+                    Layout.preferredWidth: 120
+                    Layout.alignment: Qt.AlignVCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
                 TextField {
                     id: finalProfileName
                     objectName: "finalProfileName"
                     text: root.profileName || root.selectedGameName || "New Profile"
                     placeholderTextColor: "#64748b"
                     Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignVCenter
                     implicitHeight: 36
                     font.pixelSize: 14
                     leftPadding: 12
                     rightPadding: 12
-                    verticalAlignment: Text.AlignVCenter
+                    topPadding: 0
+                    bottomPadding: 0
+                    verticalAlignment: TextInput.AlignVCenter
                     selectByMouse: true
                     color: "#f8fafc"
                     background: Rectangle {
@@ -1149,6 +1235,9 @@ Dialog {
             Rectangle {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                Layout.leftMargin: 8
+                Layout.rightMargin: 8
+                Layout.bottomMargin: 6
                 color: "#181d2c"
                 border.color: "#2e3346"
                 border.width: 1
@@ -1227,6 +1316,7 @@ Dialog {
     }
 
     footer: Rectangle {
+        id: wizFooter
         width: root.width
         height: 54
         color: "#181c2b"
