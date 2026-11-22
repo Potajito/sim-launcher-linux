@@ -11,6 +11,8 @@ Button {
     implicitHeight: 34
     font.pixelSize: 14
     font.bold: variant === "primary" || variant === "danger"
+    leftPadding: 12
+    rightPadding: 12
 
     contentItem: Text {
         text: control.text

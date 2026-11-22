@@ -13,7 +13,9 @@ Item {
 
         // Left sidebar: Profile List
         Rectangle {
-            Layout.preferredWidth: 260
+            Layout.preferredWidth: 220
+            Layout.minimumWidth: 190
+            Layout.maximumWidth: 240
             Layout.fillHeight: true
             color: "#161822"
             border.color: "#282c3f"
@@ -169,6 +171,9 @@ Item {
                         color: "#f8fafc"
                         font.bold: true
                         font.pixelSize: 20
+                        Layout.maximumWidth: 240
+                        Layout.fillWidth: true
+                        elide: Text.ElideRight
                     }
 
                     Rectangle {
@@ -186,11 +191,13 @@ Item {
                         }
                     }
 
-                    Item { Layout.fillWidth: true }
+                    Item { Layout.fillWidth: true; Layout.minimumWidth: 4 }
 
                     SimButton {
                         text: "Save Profile"
                         variant: (root.ctrl && root.ctrl.isDirty) ? "primary" : "secondary"
+                        Layout.preferredWidth: 115
+                        Layout.minimumWidth: 105
                         onClicked: if (root.ctrl) root.ctrl.saveCurrentProfile()
                     }
                 }
@@ -212,6 +219,7 @@ Item {
                 SimTabBar {
                     id: editorTabs
                     Layout.fillWidth: true
+                    Layout.preferredWidth: 0
                     SimTabButton { text: "General" }
                     SimTabButton { text: "Companions" }
                     SimTabButton { text: "Wrappers" }
@@ -220,76 +228,151 @@ Item {
                 }
 
                 StackLayout {
+                    id: editorStack
                     currentIndex: editorTabs.currentIndex
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.preferredWidth: 0
 
                     // 1. General Tab
                     ScrollView {
                         clip: true
                         ColumnLayout {
                             width: parent.width
-                            spacing: 12
+                            spacing: 16
 
-                            RowLayout {
+                            // Profile Name
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Profile Name:"; color: "#cbd5e1"; Layout.preferredWidth: 140 }
+                                spacing: 6
+
+                                Text {
+                                    text: "Profile Name"
+                                    color: "#e2e8f0"
+                                    font.bold: true
+                                    font.pixelSize: 14
+                                }
                                 TextField {
                                     text: (root.ctrl && root.ctrl.currentProfileName) ? root.ctrl.currentProfileName : ""
+                                    placeholderText: "e.g. iRacing"
                                     Layout.fillWidth: true
+                                    implicitHeight: 36
+                                    font.pixelSize: 14
+                                    leftPadding: 12
+                                    rightPadding: 12
+                                    verticalAlignment: Text.AlignVCenter
                                     color: "#f8fafc"
-                                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 5 }
                                     onTextEdited: if (root.ctrl) root.ctrl.updateGeneral(text, root.ctrl.currentProfileAppId, root.ctrl.currentProfileSteamExe, root.ctrl.currentProfileTimeout)
                                 }
                             }
 
-                            RowLayout {
+                            // Steam App ID
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Steam App ID:"; color: "#cbd5e1"; Layout.preferredWidth: 140 }
+                                spacing: 6
+
+                                Text {
+                                    text: "Steam App ID"
+                                    color: "#e2e8f0"
+                                    font.bold: true
+                                    font.pixelSize: 14
+                                }
                                 TextField {
                                     text: (root.ctrl && root.ctrl.currentProfileAppId) ? root.ctrl.currentProfileAppId : ""
+                                    placeholderText: "e.g. 266410 for iRacing"
                                     Layout.fillWidth: true
+                                    implicitHeight: 36
+                                    font.pixelSize: 14
+                                    leftPadding: 12
+                                    rightPadding: 12
+                                    verticalAlignment: Text.AlignVCenter
                                     color: "#f8fafc"
-                                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 5 }
                                     onTextEdited: if (root.ctrl) root.ctrl.updateGeneral(root.ctrl.currentProfileName, text, root.ctrl.currentProfileSteamExe, root.ctrl.currentProfileTimeout)
                                 }
                             }
 
-                            RowLayout {
+                            // Steam Executable
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Steam Executable:"; color: "#cbd5e1"; Layout.preferredWidth: 140 }
-                                TextField {
-                                    text: (root.ctrl && root.ctrl.currentProfileSteamExe) ? root.ctrl.currentProfileSteamExe : ""
-                                    Layout.fillWidth: true
-                                    color: "#f8fafc"
-                                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
-                                    onTextEdited: if (root.ctrl) root.ctrl.updateGeneral(root.ctrl.currentProfileName, root.ctrl.currentProfileAppId, text, root.ctrl.currentProfileTimeout)
+                                spacing: 6
+
+                                Text {
+                                    text: "Steam Executable"
+                                    color: "#e2e8f0"
+                                    font.bold: true
+                                    font.pixelSize: 14
                                 }
-                                SimButton {
-                                    text: "Browse…"
-                                    variant: "secondary"
-                                    onClicked: {
-                                        if (!root.ctrl) return
-                                        var p = root.ctrl.browseFile("Select Steam Executable", "")
-                                        if (p) root.ctrl.updateGeneral(root.ctrl.currentProfileName, root.ctrl.currentProfileAppId, p, root.ctrl.currentProfileTimeout)
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 8
+
+                                    TextField {
+                                        text: (root.ctrl && root.ctrl.currentProfileSteamExe) ? root.ctrl.currentProfileSteamExe : ""
+                                        placeholderText: "steam (or full path to Steam binary)"
+                                        Layout.fillWidth: true
+                                        implicitHeight: 36
+                                        font.pixelSize: 14
+                                        leftPadding: 12
+                                        rightPadding: 12
+                                        verticalAlignment: Text.AlignVCenter
+                                        color: "#f8fafc"
+                                        background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 5 }
+                                        onTextEdited: if (root.ctrl) root.ctrl.updateGeneral(root.ctrl.currentProfileName, root.ctrl.currentProfileAppId, text, root.ctrl.currentProfileTimeout)
+                                    }
+                                    SimButton {
+                                        text: "Browse…"
+                                        variant: "secondary"
+                                        implicitHeight: 36
+                                        onClicked: {
+                                            if (!root.ctrl) return
+                                            var p = root.ctrl.browseFile("Select Steam Executable", "")
+                                            if (p) root.ctrl.updateGeneral(root.ctrl.currentProfileName, root.ctrl.currentProfileAppId, p, root.ctrl.currentProfileTimeout)
+                                        }
                                     }
                                 }
                             }
 
-                            RowLayout {
+                            // Request Timeout
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Request Timeout (sec):"; color: "#cbd5e1"; Layout.preferredWidth: 140 }
-                                TextField {
-                                    text: (root.ctrl && root.ctrl.currentProfileTimeout !== undefined) ? String(root.ctrl.currentProfileTimeout) : "30"
-                                    Layout.preferredWidth: 120
-                                    color: "#f8fafc"
-                                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
-                                    onTextEdited: {
-                                        if (!root.ctrl) return
-                                        var val = parseFloat(text)
-                                        if (!isNaN(val) && val > 0) {
-                                            root.ctrl.updateGeneral(root.ctrl.currentProfileName, root.ctrl.currentProfileAppId, root.ctrl.currentProfileSteamExe, val)
+                                spacing: 6
+
+                                Text {
+                                    text: "Launch Request Timeout (seconds)"
+                                    color: "#e2e8f0"
+                                    font.bold: true
+                                    font.pixelSize: 14
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 12
+
+                                    TextField {
+                                        text: (root.ctrl && root.ctrl.currentProfileTimeout !== undefined) ? String(root.ctrl.currentProfileTimeout) : "30"
+                                        Layout.preferredWidth: 120
+                                        implicitHeight: 36
+                                        font.pixelSize: 14
+                                        leftPadding: 12
+                                        rightPadding: 12
+                                        verticalAlignment: Text.AlignVCenter
+                                        color: "#f8fafc"
+                                        background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 5 }
+                                        onTextEdited: {
+                                            if (!root.ctrl) return
+                                            var val = parseFloat(text)
+                                            if (!isNaN(val) && val > 0) {
+                                                root.ctrl.updateGeneral(root.ctrl.currentProfileName, root.ctrl.currentProfileAppId, root.ctrl.currentProfileSteamExe, val)
+                                            }
                                         }
+                                    }
+                                    Text {
+                                        text: "Seconds before unconsumed Steam bridge request expires (default: 30)"
+                                        color: "#64748b"
+                                        font.pixelSize: 13
+                                        Layout.fillWidth: true
+                                        elide: Text.ElideRight
                                     }
                                 }
                             }
@@ -301,15 +384,19 @@ Item {
                         spacing: 8
                         RowLayout {
                             Layout.fillWidth: true
+                            spacing: 10
                             Text {
-                                text: "Companion Applications (launch before simulator request or after launch; ordered by execution):"
+                                text: "Companion Applications (ordered by execution):"
                                 color: "#94a3b8"
                                 font.pixelSize: 14
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
                             }
-                            Item { Layout.fillWidth: true }
                             SimButton {
                                 text: "+ Add Companion"
                                 variant: "primary"
+                                Layout.preferredWidth: 140
+                                Layout.minimumWidth: 130
                                 onClicked: companionDialog.openForAdd("before")
                             }
                         }
@@ -437,6 +524,7 @@ Item {
                         Rectangle {
                             Layout.fillWidth: true
                             implicitHeight: wrapperHelpCol.implicitHeight + 16
+                            implicitWidth: 0
                             color: "#182234"
                             border.color: "#2563eb"
                             border.width: 1
@@ -483,15 +571,19 @@ Item {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            spacing: 10
                             Text {
                                 text: "Configured Wrappers:"
                                 color: "#94a3b8"
                                 font.pixelSize: 14
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
                             }
-                            Item { Layout.fillWidth: true }
                             SimButton {
                                 text: "+ Add Wrapper"
                                 variant: "primary"
+                                Layout.preferredWidth: 125
+                                Layout.minimumWidth: 115
                                 onClicked: wrapperDialog.openForAdd()
                             }
                         }
@@ -587,12 +679,12 @@ Item {
 
                     // 4. Environment Tab (With popular recommended presets)
                     ColumnLayout {
-                        spacing: 8
+                        spacing: 10
 
-                        // Recommended Presets Row
+                        // Recommended Presets (2 Columns)
                         ColumnLayout {
                             Layout.fillWidth: true
-                            spacing: 4
+                            spacing: 6
 
                             Text {
                                 text: "Recommended popular environment variables (click to add/apply):"
@@ -601,30 +693,23 @@ Item {
                                 font.bold: true
                             }
 
-                            ScrollView {
+                            GridLayout {
+                                columns: 2
+                                columnSpacing: 8
+                                rowSpacing: 6
                                 Layout.fillWidth: true
-                                implicitWidth: 0
-                                Layout.preferredHeight: 38
-                                contentWidth: presetRow.implicitWidth
-                                clip: true
-                                ScrollBar.horizontal.policy: ScrollBar.AsNeeded
-                                ScrollBar.vertical.policy: ScrollBar.AlwaysOff
 
-                                Row {
-                                    id: presetRow
-                                    spacing: 6
-
-                                    Repeater {
-                                        model: (root.ctrl && root.ctrl.recommendedEnvVars) ? root.ctrl.recommendedEnvVars : []
-                                        delegate: SimButton {
-                                            text: "+ " + modelData.key + "=" + modelData.value
-                                            implicitHeight: 28
-                                            font.pixelSize: 13
-                                            ToolTip.visible: hovered
-                                            ToolTip.text: modelData.desc || ""
-                                            ToolTip.delay: 300
-                                            onClicked: if (root.ctrl) root.ctrl.applyEnvPreset(modelData.key, modelData.value)
-                                        }
+                                Repeater {
+                                    model: (root.ctrl && root.ctrl.recommendedEnvVars) ? root.ctrl.recommendedEnvVars : []
+                                    delegate: SimButton {
+                                        Layout.fillWidth: true
+                                        implicitHeight: 32
+                                        font.pixelSize: 12
+                                        text: "+ " + modelData.key + "=" + (modelData.value === "" ? "\"\"" : modelData.value)
+                                        ToolTip.visible: hovered
+                                        ToolTip.text: modelData.desc || ""
+                                        ToolTip.delay: 300
+                                        onClicked: if (root.ctrl) root.ctrl.applyEnvPreset(modelData.key, modelData.value)
                                     }
                                 }
                             }
@@ -632,8 +717,9 @@ Item {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            spacing: 10
                             Text {
-                                text: "Configured Variables (\"\" means empty string; Unset removes variable from environment):"
+                                text: "Configured Environment Variables:"
                                 color: "#94a3b8"
                                 font.pixelSize: 14
                                 Layout.fillWidth: true
@@ -642,6 +728,8 @@ Item {
                             SimButton {
                                 text: "+ Add Variable"
                                 variant: "primary"
+                                Layout.preferredWidth: 125
+                                Layout.minimumWidth: 115
                                 onClicked: if (root.ctrl) root.ctrl.addEnvVar("NEW_VAR", "")
                             }
                         }
@@ -669,6 +757,10 @@ Item {
                                         text: modelData.key || ""
                                         Layout.preferredWidth: 160
                                         Layout.minimumWidth: 100
+                                        implicitHeight: 32
+                                        font.pixelSize: 13
+                                        leftPadding: 8
+                                        rightPadding: 8
                                         color: "#f8fafc"
                                         background: Rectangle { color: "#282d40"; radius: 3 }
                                         onEditingFinished: if (root.ctrl) root.ctrl.updateEnvKey(index, text)
@@ -682,6 +774,10 @@ Item {
                                         placeholderText: modelData.is_unset ? "(Unset from environment)" : "Value (empty string if blank)"
                                         Layout.fillWidth: true
                                         Layout.minimumWidth: 80
+                                        implicitHeight: 32
+                                        font.pixelSize: 13
+                                        leftPadding: 8
+                                        rightPadding: 8
                                         color: "#f8fafc"
                                         background: Rectangle { color: "#282d40"; radius: 3 }
                                         onEditingFinished: if (root.ctrl) root.ctrl.updateEnvValue(index, text, false)
@@ -709,15 +805,19 @@ Item {
                         spacing: 8
                         RowLayout {
                             Layout.fillWidth: true
+                            spacing: 10
                             Text {
-                                text: "Direct JSON representation (edits stay synchronized with visual tabs):"
+                                text: "Direct JSON representation (edits synchronize with visual tabs):"
                                 color: "#94a3b8"
                                 font.pixelSize: 14
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
                             }
-                            Item { Layout.fillWidth: true }
                             SimButton {
                                 text: "Apply JSON"
                                 variant: "primary"
+                                Layout.preferredWidth: 105
+                                Layout.minimumWidth: 100
                                 onClicked: if (root.ctrl) root.ctrl.setProfileJson(jsonEditor.text)
                             }
                         }

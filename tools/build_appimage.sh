@@ -48,6 +48,7 @@ here=$(cd -- "$(dirname -- "$0")" && pwd)
 exec "$here/usr/bin/sim-launcher" "$@"
 APPRUN
 chmod +x "$appdir/AppRun"
+rm -f "$output"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$appimagetool" "$appdir" "$output"
 chmod +x "$output"
 printf '\nAppImage: %s\n' "$output"

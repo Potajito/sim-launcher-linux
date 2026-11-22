@@ -5,8 +5,10 @@ TabButton {
     id: control
 
     implicitHeight: 36
-    font.pixelSize: 15
+    font.pixelSize: 14
     font.bold: control.checked
+    leftPadding: 6
+    rightPadding: 6
 
     contentItem: Text {
         text: control.text
