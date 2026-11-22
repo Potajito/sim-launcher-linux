@@ -24,7 +24,7 @@ jobs:
       - name: Install AppImage build tools
         run: |
           sudo apt-get update
-          sudo apt-get install --yes squashfs-tools
+          sudo apt-get install --yes squashfs-tools libegl1 libgl1 libopengl0
 
       - name: Build AppImage
         run: ./tools/build_appimage.sh
