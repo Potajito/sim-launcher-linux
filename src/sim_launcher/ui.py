@@ -301,8 +301,7 @@ class MainWindow(QMainWindow):
             icon_path = Path(__file__).parent.parent.parent / "packaging" / "appimage" / "sim-launcher.svg"
         if icon_path.exists():
             self.setWindowIcon(QIcon(str(icon_path)))
-        if not QQuickStyle.name():
-            QQuickStyle.setStyle("Basic")
+        QQuickStyle.setStyle("Basic")
         self.resize(1020, 800)
         self.setMinimumSize(850, 680)
 
@@ -1435,6 +1434,7 @@ class MainWindow(QMainWindow):
 
 def main():
     os.environ.setdefault("QT_USE_PORTAL", "1")
+    QQuickStyle.setStyle("Basic")
     app = QApplication.instance() or QApplication(sys.argv)
     window = MainWindow()
     window.show()

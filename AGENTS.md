@@ -36,13 +36,20 @@ Prioritize the first working iRacing profile and the milestones in the build pla
 
 ## UI visual consistency and styling principles
 
+Read and follow [docs/ui-style-guide.md](docs/ui-style-guide.md) as the authoritative specification for all desktop UI implementation and styling.
+
+- **Authoritative Style Guide**: Always consult [docs/ui-style-guide.md](docs/ui-style-guide.md) before implementing or modifying UI views, controls, or dialogs.
 - **Consistent Qt Quick theme**: Always use the project's custom Qt Quick components (`SimButton`, `SimComboBox`, `SimTabBar`, `SimTabButton`) instead of unstyled standard controls (`Button`, `ComboBox`, `TabBar`, `TabButton`). Keep `QQuickStyle.setStyle("Basic")` active to prevent native platform Qt Widgets / Fusion skins from overriding dark motorsport aesthetics.
 - **Semantic button variants**: Style buttons according to their role (`variant: "primary"` for primary calls-to-action like Launch/Save/Run/Create in cyan `#00b4d8`, `"secondary"` for general actions in `#1e2233` with `#2c3147` border, `"danger"` for destructive actions like Delete/Cancel/Remove in `#b91c1c`, and `"outline"` for triggers).
 - **Strict no emojis rule**: Zero emojis anywhere in the application UI (buttons, tab labels, headers, dialogs, badges, logs, placeholders, or messages). Linux desktop font configurations often lack emoji fonts or fail fontconfig resolution, rendering emojis as missing square tofu boxes or wide blank spaces. Use SVG vector icons, clean semantic text badges (e.g. `[PASS]`, `[WARN]`, `[FAIL]`, `INFO`), or styled geometric indicators instead.
 - **Font scale and readability**: Maintain the increased readable font scale across the entire UI (+2 points on all controls and text: base body text 13-14px, headers 16-22px, badges and subtext 11-12px) while ensuring all views fit comfortably within the 850×680 minimum window bounds.
+- **Vertical centering in RowLayout**: In `RowLayout` rows combining `Text` labels and `TextField`s or buttons, always apply `Layout.alignment: Qt.AlignVCenter` to all items, `verticalAlignment: Text.AlignVCenter` on labels, and `topPadding: 0`, `bottomPadding: 0`, `verticalAlignment: TextInput.AlignVCenter` on `TextField`s to prevent vertical drift.
+- **Dialog framing and padding**: When implementing dialogs with custom headers and footers, specify `topPadding: 16`, `bottomPadding: 16`, `leftPadding: 24`, `rightPadding: 24` on `Dialog`. Never place `anchors.fill: parent` directly on `contentItem: StackLayout`, as it overrides the dialog's header/footer offset and clips top controls behind the header.
+- **Callout and info box sizing**: Sizing of explanation/callout boxes must be driven by inner content (`implicitHeight: innerCol.implicitHeight + 32` with anchored top/left/right), avoiding `anchors.fill: parent` so text wrapping does not clip or overflow.
 - **Layout bounds and minimum window size**: Design and verify all views and navigation bars for the minimum supported window size of 850×680 without horizontal or vertical truncation.
 - **Prevent layout blowout from child elements**:
   - Always constrain `Image` elements in `RowLayout` or `ColumnLayout` with `Layout.preferredWidth`, `Layout.preferredHeight`, and `sourceSize` so vector SVGs do not expand to their viewBox dimensions (e.g. 256px).
   - Horizontal scroll containers (e.g., preset chips in `ScrollView`) must specify `implicitWidth: 0` (or a bounded width) and use a simple `Row` rather than `RowLayout` to prevent children from inflating parent layouts.
   - Descriptive text rows must specify `wrapMode: Text.WordWrap`, `Layout.fillWidth: true`, and `elide: Text.ElideRight` where applicable.
+- **No unstyled QMessageBox**: Never use native `QMessageBox` popups. Use custom styled modal dialogs adhering to the dark palette (`ConfirmDiscardDialog`, `ActiveSessionCloseDialog`).
 - **Branding and icon synchronization**: Keep the official vector SVG icon (wheel with arrow) synchronized between `src/sim_launcher/qml/sim-launcher.svg` and `packaging/appimage/sim-launcher.svg`. Maintain `MainWindow.setWindowIcon`.

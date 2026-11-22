@@ -146,67 +146,37 @@ Item {
                         Layout.fillWidth: true
                         spacing: 12
 
-                        Button {
+                        SimButton {
                             id: launchBtn
                             text: "Launch Simulator"
+                            variant: "primary"
                             enabled: root.ctrl ? !root.ctrl.sessionActive : false
-                            font.bold: true
                             font.pixelSize: 16
                             implicitHeight: 44
                             Layout.fillWidth: true
-                            contentItem: Text {
-                                text: launchBtn.text
-                                font: launchBtn.font
-                                color: launchBtn.enabled ? "#ffffff" : "#64748b"
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle {
-                                color: launchBtn.enabled ? (launchBtn.down ? "#0284c7" : "#00b4d8") : "#242838"
-                                radius: 6
-                            }
                             onClicked: if (root.ctrl) root.ctrl.launchSession()
                         }
 
-                        Button {
+                        SimButton {
                             id: cancelBtn
                             text: "Cancel Launch"
+                            variant: "danger"
                             visible: root.ctrl ? (root.ctrl.sessionActive && (root.ctrl.sessionState === "preflight" || root.ctrl.sessionState === "starting")) : false
-                            font.bold: true
+                            font.pixelSize: 14
                             implicitHeight: 44
                             Layout.preferredWidth: 160
-                            contentItem: Text {
-                                text: cancelBtn.text
-                                font: cancelBtn.font
-                                color: "#f8fafc"
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle {
-                                color: cancelBtn.down ? "#991b1b" : "#dc2626"
-                                radius: 6
-                            }
                             onClicked: if (root.ctrl) root.ctrl.cancelSession()
                         }
 
-                        Button {
+                        SimButton {
                             id: endBtn
                             text: "End Session & Clean Up"
+                            variant: "primary"
+                            customColor: down ? "#047857" : (hovered ? "#10b981" : "#059669")
                             visible: root.ctrl ? (root.ctrl.sessionActive && (root.ctrl.sessionState === "awaiting_end_confirmation" || root.ctrl.sessionState === "uncertain")) : false
-                            font.bold: true
+                            font.pixelSize: 14
                             implicitHeight: 44
                             Layout.preferredWidth: 200
-                            contentItem: Text {
-                                text: endBtn.text
-                                font: endBtn.font
-                                color: "#f8fafc"
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle {
-                                color: endBtn.down ? "#047857" : "#059669"
-                                radius: 6
-                            }
                             onClicked: if (root.ctrl) root.ctrl.endSession()
                         }
                     }
