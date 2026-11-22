@@ -95,7 +95,7 @@ Dialog {
             RowLayout {
                 Layout.fillWidth: true
                 Text { text: "Launch Stage:"; color: "#cbd5e1"; Layout.preferredWidth: 110 }
-                ComboBox {
+                SimComboBox {
                     id: stageCombo
                     Layout.fillWidth: true
                     textRole: "text"
@@ -127,8 +127,9 @@ Dialog {
                         }
                     }
                 }
-                Button {
+                SimButton {
                     text: "Browse…"
+                    variant: "secondary"
                     onClicked: {
                         if (typeof controller !== "undefined" && controller) {
                             var p = controller.browseFile("Select Application Executable or AppImage", "All Files (*);;AppImage (*.AppImage *.appimage);;Executables (*)")
@@ -182,8 +183,9 @@ Dialog {
                     color: "#f8fafc"
                     background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
                 }
-                Button {
+                SimButton {
                     text: "Browse…"
+                    variant: "secondary"
                     onClicked: {
                         if (typeof controller !== "undefined" && controller) {
                             var p = controller.browseDirectory("Select Working Directory")
@@ -205,7 +207,7 @@ Dialog {
             RowLayout {
                 Layout.fillWidth: true
                 Text { text: "Readiness:"; color: "#cbd5e1"; Layout.preferredWidth: 110 }
-                ComboBox {
+                SimComboBox {
                     id: readinessCombo
                     Layout.fillWidth: true
                     textRole: "text"

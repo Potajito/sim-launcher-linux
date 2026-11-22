@@ -4,7 +4,7 @@ import QtQuick.Layouts
 
 Dialog {
     id: root
-    title: "🧙 Profile Configuration Wizard"
+    title: "Profile Configuration Wizard"
     modal: true
     width: 760
     height: 640
@@ -59,7 +59,7 @@ Dialog {
             spacing: 12
 
             Text {
-                text: "🧙 Setup Wizard"
+                text: "Setup Wizard"
                 color: "#00b4d8"
                 font.bold: true
                 font.pixelSize: 16
@@ -328,8 +328,9 @@ Dialog {
                                 }
                             }
                         }
-                        Button {
+                        SimButton {
                             text: "Browse…"
+                            variant: "secondary"
                             onClicked: {
                                 if (typeof controller !== "undefined" && controller) {
                                     var p = controller.browseFile("Select Application Executable or AppImage", "All Files (*);;AppImage (*.AppImage *.appimage);;Executables (*)")
@@ -357,7 +358,7 @@ Dialog {
                             background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
                         }
                         Text { text: "Stage:"; color: "#cbd5e1" }
-                        ComboBox {
+                        SimComboBox {
                             id: wizCompStage
                             Layout.preferredWidth: 160
                             textRole: "text"
@@ -387,8 +388,9 @@ Dialog {
                             color: "#f8fafc"
                             background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
                         }
-                        Button {
+                        SimButton {
                             text: "+ Add"
+                            variant: "primary"
                             onClicked: {
                                 var bin = wizCompBin.text.trim()
                                 if (!bin) return
@@ -492,8 +494,9 @@ Dialog {
                                 elide: Text.ElideRight
                             }
 
-                            Button {
+                            SimButton {
                                 text: "Remove"
+                                variant: "danger"
                                 implicitHeight: 26
                                 onClicked: {
                                     var arr = root.wizardCompanions.slice()
@@ -580,8 +583,9 @@ Dialog {
                             color: "#f8fafc"
                             background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
                         }
-                        Button {
+                        SimButton {
                             text: "Browse…"
+                            variant: "secondary"
                             onClicked: {
                                 if (typeof controller !== "undefined" && controller) {
                                     var p = controller.browseFile("Select Wrapper Executable", "All Files (*);;Executables (*)")
@@ -601,8 +605,9 @@ Dialog {
                             color: "#f8fafc"
                             background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
                         }
-                        Button {
+                        SimButton {
                             text: "+ Add Wrapper"
+                            variant: "primary"
                             onClicked: {
                                 var exe = wizWrapExe.text.trim()
                                 if (!exe) return
@@ -687,7 +692,7 @@ Dialog {
                                 elide: Text.ElideRight
                             }
 
-                            Button {
+                            SimButton {
                                 text: "▲"
                                 implicitWidth: 28
                                 implicitHeight: 26
@@ -701,7 +706,7 @@ Dialog {
                                 }
                             }
 
-                            Button {
+                            SimButton {
                                 text: "▼"
                                 implicitWidth: 28
                                 implicitHeight: 26
@@ -715,8 +720,9 @@ Dialog {
                                 }
                             }
 
-                            Button {
+                            SimButton {
                                 text: "Remove"
+                                variant: "danger"
                                 implicitHeight: 26
                                 onClicked: {
                                     var arr = root.wizardWrappers.slice()
@@ -757,19 +763,23 @@ Dialog {
 
                 ScrollView {
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 36
+                    implicitWidth: 0
+                    Layout.preferredHeight: 38
                     contentWidth: wizPresetRow.implicitWidth
                     clip: true
+                    ScrollBar.horizontal.policy: ScrollBar.AsNeeded
+                    ScrollBar.vertical.policy: ScrollBar.AlwaysOff
 
-                    RowLayout {
+                    Row {
                         id: wizPresetRow
                         spacing: 6
 
                         Repeater {
                             model: (typeof controller !== "undefined" && controller && controller.recommendedEnvVars) ? controller.recommendedEnvVars : []
-                            delegate: Button {
+                            delegate: SimButton {
                                 text: "+ " + modelData.key + "=" + modelData.value
                                 implicitHeight: 28
+                                font.pixelSize: 11
                                 ToolTip.visible: hovered
                                 ToolTip.text: modelData.desc || ""
                                 ToolTip.delay: 300
@@ -824,8 +834,9 @@ Dialog {
                     text: "Unset"
                 }
 
-                Button {
+                SimButton {
                     text: "+ Add"
+                    variant: "primary"
                     onClicked: {
                         var k = wizEnvKey.text.trim()
                         if (!k) return
@@ -893,8 +904,9 @@ Dialog {
                                 Layout.fillWidth: true
                             }
 
-                            Button {
+                            SimButton {
                                 text: "Remove"
+                                variant: "danger"
                                 implicitHeight: 26
                                 onClicked: {
                                     var arr = root.wizardEnv.slice()
@@ -1032,36 +1044,27 @@ Dialog {
             anchors.margins: 12
             spacing: 10
 
-            Button {
+            SimButton {
                 text: "Cancel"
+                variant: "secondary"
                 onClicked: root.close()
             }
 
             Item { Layout.fillWidth: true }
 
-            Button {
+            SimButton {
                 text: "Previous"
+                variant: "secondary"
                 enabled: root.currentStep > 0
                 onClicked: root.currentStep--
             }
 
-            Button {
+            SimButton {
                 id: nextOrFinishBtn
                 text: root.currentStep === 4 ? "Create Profile" : "Next"
-                font.bold: true
+                variant: "primary"
+                customColor: !enabled ? "#1c2030" : (root.currentStep === 4 ? (down ? "#047857" : (hovered ? "#10b981" : "#059669")) : "transparent")
                 enabled: root.currentStep !== 0 || (root.selectedAppId.length > 0)
-                contentItem: Text {
-                    text: nextOrFinishBtn.text
-                    color: nextOrFinishBtn.enabled ? "#ffffff" : "#64748b"
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
-                }
-                background: Rectangle {
-                    color: !nextOrFinishBtn.enabled ? "#1c2030" :
-                           root.currentStep === 4 ? "#059669" : "#00b4d8"
-                    radius: 4
-                }
                 onClicked: {
                     if (root.currentStep < 4) {
                         root.currentStep++

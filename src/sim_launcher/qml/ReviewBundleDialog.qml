@@ -66,8 +66,9 @@ Dialog {
                 color: "#f8fafc"
                 background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
             }
-            Button {
+            SimButton {
                 text: "Browse…"
+                variant: "secondary"
                 onClicked: {
                     var p = controller.browseDirectory("Select Directory for Review Bundle")
                     if (p) bundleDirField.text = p

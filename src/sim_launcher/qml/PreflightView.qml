@@ -58,21 +58,11 @@ Item {
 
                         Item { Layout.fillWidth: true }
 
-                        Button {
-                            text: "🔍  Run Preflight Check"
-                            font.bold: true
+                        SimButton {
+                            text: "Run Preflight Check"
+                            variant: "primary"
                             implicitHeight: 38
-                            contentItem: Text {
-                                text: "🔍  Run Preflight Check"
-                                color: "#ffffff"
-                                font.bold: true
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle {
-                                color: "#00b4d8"
-                                radius: 4
-                            }
+                            font.pixelSize: 13
                             onClicked: if (root.ctrl) root.ctrl.runPreflight()
                         }
                     }

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#161924"/>
+      <stop offset="100%" stop-color="#0c0d13"/>
+    </linearGradient>
+    <linearGradient id="arrowGrad" x1="0%" y1="100%" x2="0%" y2="0%">
+      <stop offset="0%" stop-color="#0096c7"/>
+      <stop offset="100%" stop-color="#48cae4"/>
+    </linearGradient>
+    <linearGradient id="rimGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#f1f5f9"/>
+      <stop offset="100%" stop-color="#94a3b8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background Container -->
+  <rect width="256" height="256" rx="56" fill="url(#bgGrad)"/>
+  <rect x="2" y="2" width="252" height="252" rx="54" fill="none" stroke="#252b3d" stroke-width="3"/>
+
+  <!-- Steering Wheel Rim -->
+  <circle cx="128" cy="128" r="76" fill="none" stroke="url(#rimGrad)" stroke-width="18"/>
+
+  <!-- Wheel Hand Grips (textured sides) -->
+  <path d="M52 108 A76 76 0 0 0 52 148" fill="none" stroke="#334155" stroke-width="22" stroke-linecap="round"/>
+  <path d="M204 108 A76 76 0 0 1 204 148" fill="none" stroke="#334155" stroke-width="22" stroke-linecap="round"/>
+
+  <!-- Top 12-o'clock Centering Stripe -->
+  <path d="M118 52 A76 76 0 0 1 138 52" fill="none" stroke="#e63946" stroke-width="20" stroke-linecap="butt"/>
+
+  <!-- Wheel Spokes -->
+  <line x1="52" y1="128" x2="102" y2="128" stroke="#475569" stroke-width="14" stroke-linecap="round"/>
+  <line x1="154" y1="128" x2="204" y2="128" stroke="#475569" stroke-width="14" stroke-linecap="round"/>
+  <line x1="128" y1="154" x2="128" y2="204" stroke="#475569" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Center Hub -->
+  <circle cx="128" cy="128" r="28" fill="#141722" stroke="#384259" stroke-width="3.5"/>
+
+  <!-- Center Hub Fasteners -->
+  <circle cx="128" cy="108" r="2.5" fill="#64748b"/>
+  <circle cx="145" cy="118" r="2.5" fill="#64748b"/>
+  <circle cx="145" cy="138" r="2.5" fill="#64748b"/>
+  <circle cx="128" cy="148" r="2.5" fill="#64748b"/>
+  <circle cx="111" cy="138" r="2.5" fill="#64748b"/>
+  <circle cx="111" cy="118" r="2.5" fill="#64748b"/>
+
+  <!-- Dynamic Launch Arrow pointing forward/upward through wheel center -->
+  <path d="M128 66 L154 104 H138 V138 H118 V104 H102 Z" fill="url(#arrowGrad)"/>
+  <!-- Highlight on arrow spine -->
+  <path d="M128 72 L128 136" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round" opacity="0.6"/>
+</svg>

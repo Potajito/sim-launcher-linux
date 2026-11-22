@@ -148,7 +148,7 @@ Item {
 
                         Button {
                             id: launchBtn
-                            text: "🚀  Launch Simulator"
+                            text: "Launch Simulator"
                             enabled: root.ctrl ? !root.ctrl.sessionActive : false
                             font.bold: true
                             font.pixelSize: 14
@@ -365,12 +365,16 @@ Item {
                             font.pixelSize: 14
                         }
                         Item { Layout.fillWidth: true }
-                        Button {
+                        SimButton {
                             text: "Clear"
+                            variant: "secondary"
+                            implicitHeight: 28
                             onClicked: if (root.ctrl) root.ctrl.clearLogs()
                         }
-                        Button {
+                        SimButton {
                             text: "Copy"
+                            variant: "secondary"
+                            implicitHeight: 28
                             onClicked: if (root.ctrl) root.ctrl.copyToClipboard((root.ctrl.sessionLogs || []).join("\n"))
                         }
                     }

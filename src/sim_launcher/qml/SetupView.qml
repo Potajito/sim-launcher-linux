@@ -84,16 +84,18 @@ Item {
                             background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
                             onTextEdited: if (root.ctrl) root.ctrl.setBridgePath(text)
                         }
-                        Button {
+                        SimButton {
                             text: "Browse…"
+                            variant: "secondary"
                             onClicked: {
                                 if (!root.ctrl) return
                                 var p = root.ctrl.browseFile("Select Installed Bridge Executable", "")
                                 if (p) bridgeField.text = p
                             }
                         }
-                        Button {
+                        SimButton {
                             text: "Detect"
+                            variant: "secondary"
                             onClicked: {
                                 if (!root.ctrl) return
                                 var d = root.ctrl.detectBridge()
@@ -113,8 +115,9 @@ Item {
                             background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
                             onTextEdited: if (root.ctrl) root.ctrl.setSocketPath(text)
                         }
-                        Button {
+                        SimButton {
                             text: "Reset Default"
+                            variant: "secondary"
                             onClicked: if (root.ctrl) root.ctrl.resetSocketPath()
                         }
                     }
@@ -145,20 +148,9 @@ Item {
                             font.pixelSize: 15
                         }
                         Item { Layout.fillWidth: true }
-                        Button {
-                            text: "📋  Copy to Clipboard"
-                            font.bold: true
-                            contentItem: Text {
-                                text: "📋  Copy to Clipboard"
-                                color: "#ffffff"
-                                font.bold: true
-                                horizontalAlignment: Text.AlignHCenter
-                                verticalAlignment: Text.AlignVCenter
-                            }
-                            background: Rectangle {
-                                color: "#00b4d8"
-                                radius: 4
-                            }
+                        SimButton {
+                            text: "Copy to Clipboard"
+                            variant: "primary"
                             onClicked: if (root.ctrl) root.ctrl.copyToClipboard(root.ctrl.steamLaunchOptions)
                         }
                     }
@@ -225,8 +217,9 @@ Item {
                         Layout.fillWidth: true
                     }
 
-                    Button {
-                        text: "📦  Prepare Review Bundle…"
+                    SimButton {
+                        text: "Prepare Review Bundle…"
+                        variant: "secondary"
                         onClicked: reviewBundleDialog.openBundle()
                     }
                 }

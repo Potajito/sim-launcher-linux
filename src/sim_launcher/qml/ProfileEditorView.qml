@@ -34,8 +34,10 @@ Item {
                         font.pixelSize: 15
                     }
                     Item { Layout.fillWidth: true }
-                    Button {
+                    SimButton {
                         text: "+ New"
+                        variant: "secondary"
+                        implicitHeight: 28
                         onClicked: if (root.ctrl) root.ctrl.newProfile("New Profile")
                     }
                 }
@@ -106,22 +108,10 @@ Item {
                 }
 
                 // Setup Wizard trigger button
-                Button {
-                    text: "🧙 Profile Wizard…"
+                SimButton {
+                    text: "Profile Wizard…"
+                    variant: "outline"
                     Layout.fillWidth: true
-                    contentItem: Text {
-                        text: "🧙 Profile Wizard…"
-                        color: "#00b4d8"
-                        font.bold: true
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    background: Rectangle {
-                        color: "#182638"
-                        border.color: "#00b4d8"
-                        border.width: 1
-                        radius: 5
-                    }
                     onClicked: {
                         if (typeof configWizardDialog !== "undefined" && configWizardDialog) {
                             configWizardDialog.openWizard()
@@ -132,20 +122,23 @@ Item {
                 // Profile action buttons
                 RowLayout {
                     Layout.fillWidth: true
-                    Button {
+                    SimButton {
                         text: "Duplicate"
+                        variant: "secondary"
                         Layout.fillWidth: true
                         onClicked: if (root.ctrl) root.ctrl.duplicateCurrentProfile("")
                     }
-                    Button {
+                    SimButton {
                         text: "Delete"
+                        variant: "danger"
                         Layout.fillWidth: true
                         onClicked: if (root.ctrl) root.ctrl.deleteCurrentProfile()
                     }
                 }
 
-                Button {
-                    text: "🏎️ iRacing Template…"
+                SimButton {
+                    text: "iRacing Template…"
+                    variant: "secondary"
                     Layout.fillWidth: true
                     onClicked: templateDialog.openTemplate()
                 }
@@ -195,20 +188,9 @@ Item {
 
                     Item { Layout.fillWidth: true }
 
-                    Button {
+                    SimButton {
                         text: "Save Profile"
-                        font.bold: true
-                        contentItem: Text {
-                            text: "Save Profile"
-                            color: "#ffffff"
-                            font.bold: true
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        background: Rectangle {
-                            color: (root.ctrl && root.ctrl.isDirty) ? "#00b4d8" : "#24293d"
-                            radius: 4
-                        }
+                        variant: (root.ctrl && root.ctrl.isDirty) ? "primary" : "secondary"
                         onClicked: if (root.ctrl) root.ctrl.saveCurrentProfile()
                     }
                 }
@@ -227,14 +209,14 @@ Item {
                     Layout.fillWidth: true
                 }
 
-                TabBar {
+                SimTabBar {
                     id: editorTabs
                     Layout.fillWidth: true
-                    TabButton { text: "General" }
-                    TabButton { text: "Companions" }
-                    TabButton { text: "Wrappers" }
-                    TabButton { text: "Environment" }
-                    TabButton { text: "Raw JSON" }
+                    SimTabButton { text: "General" }
+                    SimTabButton { text: "Companions" }
+                    SimTabButton { text: "Wrappers" }
+                    SimTabButton { text: "Environment" }
+                    SimTabButton { text: "Raw JSON" }
                 }
 
                 StackLayout {
@@ -283,8 +265,9 @@ Item {
                                     background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
                                     onTextEdited: if (root.ctrl) root.ctrl.updateGeneral(root.ctrl.currentProfileName, root.ctrl.currentProfileAppId, text, root.ctrl.currentProfileTimeout)
                                 }
-                                Button {
+                                SimButton {
                                     text: "Browse…"
+                                    variant: "secondary"
                                     onClicked: {
                                         if (!root.ctrl) return
                                         var p = root.ctrl.browseFile("Select Steam Executable", "")
@@ -324,8 +307,9 @@ Item {
                                 font.pixelSize: 12
                             }
                             Item { Layout.fillWidth: true }
-                            Button {
+                            SimButton {
                                 text: "+ Add Companion"
+                                variant: "primary"
                                 onClicked: companionDialog.openForAdd("before")
                             }
                         }
@@ -412,7 +396,7 @@ Item {
                                     }
 
                                     // Reordering buttons: Move Up / Down
-                                    Button {
+                                    SimButton {
                                         text: "▲"
                                         implicitWidth: 32
                                         implicitHeight: 28
@@ -420,7 +404,7 @@ Item {
                                         onClicked: if (root.ctrl) root.ctrl.moveCompanionInUnifiedList(index, -1)
                                     }
 
-                                    Button {
+                                    SimButton {
                                         text: "▼"
                                         implicitWidth: 32
                                         implicitHeight: 28
@@ -428,14 +412,15 @@ Item {
                                         onClicked: if (root.ctrl) root.ctrl.moveCompanionInUnifiedList(index, 1)
                                     }
 
-                                    Button {
+                                    SimButton {
                                         text: "Edit"
                                         implicitHeight: 28
                                         onClicked: companionDialog.openForEdit(modelData.stage, modelData.stage_index, modelData)
                                     }
 
-                                    Button {
+                                    SimButton {
                                         text: "Delete"
+                                        variant: "danger"
                                         implicitHeight: 28
                                         onClicked: if (root.ctrl) root.ctrl.removeCompanion(modelData.stage, modelData.stage_index)
                                     }
@@ -494,8 +479,9 @@ Item {
                                 font.pixelSize: 12
                             }
                             Item { Layout.fillWidth: true }
-                            Button {
+                            SimButton {
                                 text: "+ Add Wrapper"
+                                variant: "primary"
                                 onClicked: wrapperDialog.openForAdd()
                             }
                         }
@@ -556,7 +542,7 @@ Item {
                                     }
 
                                     // Move Up / Down
-                                    Button {
+                                    SimButton {
                                         text: "▲"
                                         implicitWidth: 32
                                         implicitHeight: 28
@@ -564,7 +550,7 @@ Item {
                                         onClicked: if (root.ctrl) root.ctrl.moveWrapperStep(index, -1)
                                     }
 
-                                    Button {
+                                    SimButton {
                                         text: "▼"
                                         implicitWidth: 32
                                         implicitHeight: 28
@@ -572,14 +558,15 @@ Item {
                                         onClicked: if (root.ctrl) root.ctrl.moveWrapperStep(index, 1)
                                     }
 
-                                    Button {
+                                    SimButton {
                                         text: "Edit"
                                         implicitHeight: 28
                                         onClicked: wrapperDialog.openForEdit(index, modelData)
                                     }
 
-                                    Button {
+                                    SimButton {
                                         text: "Delete"
+                                        variant: "danger"
                                         implicitHeight: 28
                                         onClicked: if (root.ctrl) root.ctrl.removeWrapper(index)
                                     }
@@ -606,19 +593,23 @@ Item {
 
                             ScrollView {
                                 Layout.fillWidth: true
-                                Layout.preferredHeight: 36
+                                implicitWidth: 0
+                                Layout.preferredHeight: 38
                                 contentWidth: presetRow.implicitWidth
                                 clip: true
+                                ScrollBar.horizontal.policy: ScrollBar.AsNeeded
+                                ScrollBar.vertical.policy: ScrollBar.AlwaysOff
 
-                                RowLayout {
+                                Row {
                                     id: presetRow
                                     spacing: 6
 
                                     Repeater {
                                         model: (root.ctrl && root.ctrl.recommendedEnvVars) ? root.ctrl.recommendedEnvVars : []
-                                        delegate: Button {
+                                        delegate: SimButton {
                                             text: "+ " + modelData.key + "=" + modelData.value
                                             implicitHeight: 28
+                                            font.pixelSize: 11
                                             ToolTip.visible: hovered
                                             ToolTip.text: modelData.desc || ""
                                             ToolTip.delay: 300
@@ -635,10 +626,12 @@ Item {
                                 text: "Configured Variables (\"\" means empty string; Unset removes variable from environment):"
                                 color: "#94a3b8"
                                 font.pixelSize: 12
+                                Layout.fillWidth: true
+                                elide: Text.ElideRight
                             }
-                            Item { Layout.fillWidth: true }
-                            Button {
+                            SimButton {
                                 text: "+ Add Variable"
+                                variant: "primary"
                                 onClicked: if (root.ctrl) root.ctrl.addEnvVar("NEW_VAR", "")
                             }
                         }
@@ -664,7 +657,8 @@ Item {
 
                                     TextField {
                                         text: modelData.key || ""
-                                        Layout.preferredWidth: 180
+                                        Layout.preferredWidth: 160
+                                        Layout.minimumWidth: 100
                                         color: "#f8fafc"
                                         background: Rectangle { color: "#282d40"; radius: 3 }
                                         onEditingFinished: if (root.ctrl) root.ctrl.updateEnvKey(index, text)
@@ -677,6 +671,7 @@ Item {
                                         enabled: !modelData.is_unset
                                         placeholderText: modelData.is_unset ? "(Unset from environment)" : "Value (empty string if blank)"
                                         Layout.fillWidth: true
+                                        Layout.minimumWidth: 80
                                         color: "#f8fafc"
                                         background: Rectangle { color: "#282d40"; radius: 3 }
                                         onEditingFinished: if (root.ctrl) root.ctrl.updateEnvValue(index, text, false)
@@ -688,8 +683,10 @@ Item {
                                         onToggled: if (root.ctrl) root.ctrl.updateEnvValue(index, "", checked)
                                     }
 
-                                    Button {
+                                    SimButton {
                                         text: "Delete"
+                                        variant: "danger"
+                                        implicitHeight: 28
                                         onClicked: if (root.ctrl) root.ctrl.removeEnvVar(index)
                                     }
                                 }
@@ -708,8 +705,9 @@ Item {
                                 font.pixelSize: 12
                             }
                             Item { Layout.fillWidth: true }
-                            Button {
+                            SimButton {
                                 text: "Apply JSON"
+                                variant: "primary"
                                 onClicked: if (root.ctrl) root.ctrl.setProfileJson(jsonEditor.text)
                             }
                         }

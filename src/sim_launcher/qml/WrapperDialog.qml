@@ -61,8 +61,9 @@ Dialog {
                 color: "#f8fafc"
                 background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
             }
-            Button {
+            SimButton {
                 text: "Browse…"
+                variant: "secondary"
                 onClicked: {
                     var p = controller.browseFile("Select Wrapper Executable", "")
                     if (p) exeField.text = p

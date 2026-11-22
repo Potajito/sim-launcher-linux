@@ -380,3 +380,51 @@ def test_ui_create_profile_from_wizard(tmp_path, qt_app):
     assert len(saved_profile.after) == 1
     assert len(saved_profile.wrappers) == 2
     window.close()
+
+
+def test_ui_window_icon_and_qml_components(tmp_path, qt_app):
+    repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles")
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+    assert not window.windowIcon().isNull()
+    assert not window.widget.errors()
+
+    # Verify at minimum window size (850, 680)
+    window.resize(850, 680)
+    qt_app.processEvents()
+
+    # Switch across main tabs
+    for idx in range(4):
+        window.widget.engine().evaluate(f"mainStack.currentIndex = {idx}")
+        qt_app.processEvents()
+        assert not window.widget.errors()
+
+    window.close()
+
+
+def test_ui_environment_tab_geometry_and_styling(tmp_path, qt_app):
+    from PySide6.QtQuick import QQuickItem
+    repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles")
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+    window.resize(850, 680)
+    qt_app.processEvents()
+
+    # Navigate to Profiles -> Environment subtab
+    window.widget.engine().evaluate("mainStack.currentIndex = 1; editorTabs.currentIndex = 3")
+    qt_app.processEvents()
+    assert not window.widget.errors()
+
+    # Verify no visible item outside flickables exceeds window width (850)
+    root = window.widget.rootObject()
+    items = [c for c in root.findChildren(QQuickItem) if c.isVisible() and c.width() > 850]
+    for it in items:
+        p = it.parentItem()
+        in_flick = False
+        while p:
+            if "Flickable" in p.metaObject().className() or "ScrollView" in p.metaObject().className():
+                in_flick = True
+                break
+            p = p.parentItem()
+        assert in_flick, f"Visible item outside scroll view exceeds window width: {it}"
+
+    window.close()
+

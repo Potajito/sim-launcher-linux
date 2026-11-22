@@ -23,34 +23,32 @@ Rectangle {
 
             RowLayout {
                 anchors.fill: parent
-                anchors.leftMargin: 16
-                anchors.rightMargin: 16
-                spacing: 16
+                anchors.leftMargin: 14
+                anchors.rightMargin: 14
+                spacing: 12
 
                 // App Brand / Title
                 RowLayout {
+                    id: brandLayout
                     spacing: 8
-                    Rectangle {
-                        width: 28
-                        height: 28
-                        radius: 6
-                        color: "#e63946"
-                        Text {
-                            anchors.centerIn: parent
-                            text: "🏎️"
-                            font.pixelSize: 14
-                        }
+                    Image {
+                        source: "sim-launcher.svg"
+                        Layout.preferredWidth: 28
+                        Layout.preferredHeight: 28
+                        sourceSize.width: 28
+                        sourceSize.height: 28
+                        fillMode: Image.PreserveAspectFit
                     }
                     Text {
                         text: "SIM LAUNCHER"
                         color: "#f8fafc"
                         font.bold: true
-                        font.pixelSize: 15
-                        font.letterSpacing: 1.2
+                        font.pixelSize: 14
+                        font.letterSpacing: 1.0
                     }
                 }
 
-                Rectangle { width: 1; height: 24; color: "#2d3348" }
+                Rectangle { width: 1; height: 22; color: "#2d3348" }
 
                 // Quick Profile Selector & Wizard Trigger
                 RowLayout {
@@ -60,9 +58,11 @@ Rectangle {
                         color: "#94a3b8"
                         font.pixelSize: 12
                     }
-                    ComboBox {
+                    SimComboBox {
                         id: quickProfileCombo
-                        Layout.preferredWidth: 190
+                        Layout.preferredWidth: 160
+                        Layout.maximumWidth: 190
+                        Layout.minimumWidth: 110
                         textRole: "name"
                         valueRole: "id"
                         model: root.ctrl ? root.ctrl.profilesList : []
@@ -76,41 +76,25 @@ Rectangle {
                         }
                     }
 
-                    Button {
-                        text: "🧙 Setup Wizard"
-                        contentItem: Text {
-                            text: "🧙 Setup Wizard"
-                            color: "#00b4d8"
-                            font.bold: true
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                        }
-                        background: Rectangle {
-                            color: "#162334"
-                            border.color: "#00b4d8"
-                            border.width: 1
-                            radius: 4
-                        }
+                    SimButton {
+                        text: "Setup Wizard"
+                        variant: "outline"
                         onClicked: configWizardDialog.openWizard()
                     }
                 }
 
-                Item { Layout.fillWidth: true }
+                Item { Layout.fillWidth: true; Layout.minimumWidth: 8 }
 
                 // Main Navigation Tabs
                 RowLayout {
                     spacing: 4
 
                     Repeater {
-                        model: [
-                            { name: "Session", icon: "🚀" },
-                            { name: "Profiles", icon: "⚙️" },
-                            { name: "Preflight", icon: "🔍" },
-                            { name: "Steam Setup", icon: "🛠️" }
-                        ]
+                        model: ["Session", "Profiles", "Preflight", "Steam Setup"]
                         delegate: Rectangle {
-                            width: tabBtnLayout.implicitWidth + 24
-                            height: 36
+                            id: tabDelegate
+                            width: tabLabel.implicitWidth + 22
+                            height: 34
                             radius: 6
                             color: mainStack.currentIndex === index ? "#00b4d8" :
                                    tabMouse.containsMouse ? "#212536" : "transparent"
@@ -122,20 +106,14 @@ Rectangle {
                                 onClicked: mainStack.currentIndex = index
                             }
 
-                            RowLayout {
-                                id: tabBtnLayout
+                            Text {
+                                id: tabLabel
                                 anchors.centerIn: parent
-                                spacing: 6
-                                Text {
-                                    text: modelData.icon
-                                    font.pixelSize: 13
-                                }
-                                Text {
-                                    text: modelData.name
-                                    color: mainStack.currentIndex === index ? "#ffffff" : "#cbd5e1"
-                                    font.bold: mainStack.currentIndex === index
-                                    font.pixelSize: 13
-                                }
+                                text: modelData
+                                color: mainStack.currentIndex === index ? "#ffffff" :
+                                       tabMouse.containsMouse ? "#f1f5f9" : "#94a3b8"
+                                font.bold: mainStack.currentIndex === index
+                                font.pixelSize: 13
                             }
                         }
                     }

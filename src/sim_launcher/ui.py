@@ -14,7 +14,8 @@ import sys
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import QGuiApplication, QIcon
+from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtQuickWidgets import QQuickWidget
 from PySide6.QtWidgets import (QApplication, QFileDialog, QLabel, QLineEdit,
                                QMainWindow, QMessageBox, QPlainTextEdit)
@@ -95,6 +96,13 @@ class MainWindow(QMainWindow):
             editor.textChanged.connect(self._mark_dirty)
 
         self.setWindowTitle("Sim Launcher")
+        icon_path = Path(__file__).parent / "qml" / "sim-launcher.svg"
+        if not icon_path.exists():
+            icon_path = Path(__file__).parent.parent.parent / "packaging" / "appimage" / "sim-launcher.svg"
+        if icon_path.exists():
+            self.setWindowIcon(QIcon(str(icon_path)))
+        if not QQuickStyle.name():
+            QQuickStyle.setStyle("Basic")
         self.resize(1020, 800)
         self.setMinimumSize(850, 680)
 
