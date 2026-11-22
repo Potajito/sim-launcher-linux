@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 
+from .desktop_entry import parse_desktop_entry
 from .profile import Command, Profile, Readiness, Step, validate_profile
 
 
@@ -69,7 +70,18 @@ class Session:
             await asyncio.gather(task, cancelled, return_exceptions=True)
 
     async def _spawn(self, command: Command, wrappers=(), *, stop: bool):
-        argv = [command.executable, *command.args]
+        executable = command.executable
+        cmd_args = list(command.args)
+        cwd = command.cwd
+        if executable.endswith(".desktop") and Path(executable).is_file():
+            parsed = parse_desktop_entry(executable)
+            if parsed.get("executable"):
+                executable = parsed["executable"]
+                cmd_args = [*parsed.get("args", []), *cmd_args]
+                if not cwd and parsed.get("cwd"):
+                    cwd = parsed["cwd"]
+
+        argv = [executable, *cmd_args]
         for wrapper in reversed(wrappers):
             argv = [wrapper.executable, *wrapper.args, *argv]
         env = os.environ.copy()
@@ -81,7 +93,7 @@ class Session:
         if self._cancel.is_set():
             raise SessionCancelled()
         spawn_task = asyncio.create_task(asyncio.create_subprocess_exec(
-            *argv, cwd=command.cwd, env=env,
+            *argv, cwd=cwd, env=env,
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,

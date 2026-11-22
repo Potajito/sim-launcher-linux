@@ -433,3 +433,38 @@ def test_ui_environment_tab_geometry_and_styling(tmp_path, qt_app):
 
     window.close()
 
+
+def test_ui_desktop_file_support(tmp_path, qt_app):
+    desktop_file = tmp_path / "crewchief.desktop"
+    desktop_file.write_text("""[Desktop Entry]
+Name=Crew Chief V4
+Exec=/opt/crewchief/CrewChiefV4.exe --mode=race %u
+Icon=crewchief
+""")
+    window = MainWindow()
+    parsed = window.parseDesktopFile(str(desktop_file))
+    assert parsed["name"] == "Crew Chief V4"
+    assert parsed["executable"] == "/opt/crewchief/CrewChiefV4.exe"
+    assert parsed["args"] == ["--mode=race"]
+
+    derived = window.deriveCompanionName(str(desktop_file))
+    assert derived == "Crew Chief V4"
+    window.close()
+
+
+def test_ui_qt_to_kdialog_filter():
+    from sim_launcher.ui import _qt_to_kdialog_filter
+    q_filter = "Desktop Applications (*.desktop);;All Files (*)"
+    res = _qt_to_kdialog_filter(q_filter)
+    assert "*.desktop | Desktop Applications" in res
+    assert "* | All Files" in res
+
+
+def test_ui_confirm_discard_dialog_dark_styling(qt_app):
+    from sim_launcher.ui import ConfirmDiscardDialog
+    dlg = ConfirmDiscardDialog(None, "Test Profile")
+    assert dlg.windowTitle() == "Unsaved Changes"
+    assert "background-color: #141722" in dlg.styleSheet()
+    assert "color: #00b4d8" in dlg.styleSheet()
+    dlg.close()
+

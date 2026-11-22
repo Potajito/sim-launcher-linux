@@ -11,6 +11,7 @@ from pathlib import Path
 import shutil
 from typing import Any
 
+from .desktop_entry import parse_desktop_entry
 from .steam_profile import SteamProfile, validate_steam_profile
 
 
@@ -74,8 +75,21 @@ def _check_executable(executable: str) -> tuple[bool, str]:
     """Check if an executable is reachable and executable."""
     if not executable:
         return False, "Executable path is empty"
+    if executable.endswith(".desktop"):
+        path = Path(executable).expanduser()
+        if not path.exists():
+            return False, f"Desktop file does not exist: {executable}"
+        if not path.is_file():
+            return False, f"Path is not a regular file: {executable}"
+        parsed = parse_desktop_entry(path)
+        if not parsed.get("executable"):
+            return False, f"Desktop file missing valid Exec command: {executable}"
+        target_ok, target_detail = _check_executable(parsed["executable"])
+        if not target_ok:
+            return False, f"Desktop entry '{parsed.get('name', path.stem)}' target error: {target_detail}"
+        return True, f"Desktop app '{parsed.get('name', path.stem)}' ({target_detail})"
     if "/" in executable or executable.startswith("."):
-        path = Path(executable)
+        path = Path(executable).expanduser()
         if not path.exists():
             return False, f"File does not exist: {executable}"
         if not path.is_file():

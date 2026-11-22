@@ -170,7 +170,7 @@ Dialog {
                 Text { text: "Binary / App:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 120 }
                 TextField {
                     id: exeField
-                    placeholderText: "Binary, AppImage, or Flatpak command"
+                    placeholderText: "Binary, AppImage, .desktop, or Flatpak command"
                     placeholderTextColor: "#64748b"
                     Layout.fillWidth: true
                     implicitHeight: 36
@@ -188,7 +188,13 @@ Dialog {
                     }
                     onTextEdited: {
                         if (typeof controller !== "undefined" && controller) {
-                            if (nameField.text === "" || nameField.text === root.lastAutoName) {
+                            if (text.endsWith(".desktop")) {
+                                var parsed = controller.parseDesktopFile(text)
+                                if (parsed && parsed.name && (nameField.text === "" || nameField.text === root.lastAutoName)) {
+                                    nameField.text = parsed.name
+                                    root.lastAutoName = parsed.name
+                                }
+                            } else if (nameField.text === "" || nameField.text === root.lastAutoName) {
                                 var derived = controller.deriveCompanionName(text)
                                 nameField.text = derived
                                 root.lastAutoName = derived
@@ -202,13 +208,32 @@ Dialog {
                     implicitHeight: 36
                     onClicked: {
                         if (typeof controller !== "undefined" && controller) {
-                            var p = controller.browseFile("Select Application Executable or AppImage", "All Files (*);;AppImage (*.AppImage *.appimage);;Executables (*)")
+                            var p = controller.browseFile("Select Application Executable, AppImage, or .desktop file", "Desktop Applications (*.desktop);;All Files (*);;AppImage (*.AppImage *.appimage);;Executables (*)")
                             if (p) {
-                                exeField.text = p
-                                if (nameField.text === "" || nameField.text === root.lastAutoName) {
-                                    var derived = controller.deriveCompanionName(p)
-                                    nameField.text = derived
-                                    root.lastAutoName = derived
+                                if (p.endsWith(".desktop")) {
+                                    var parsed = controller.parseDesktopFile(p)
+                                    if (parsed && parsed.executable) {
+                                        exeField.text = parsed.executable
+                                        if (parsed.name && (nameField.text === "" || nameField.text === root.lastAutoName)) {
+                                            nameField.text = parsed.name
+                                            root.lastAutoName = parsed.name
+                                        }
+                                        if (parsed.args && parsed.args.length > 0 && argsField.text === "") {
+                                            argsField.text = parsed.args.join(" ")
+                                        }
+                                        if (parsed.cwd && cwdField.text === "") {
+                                            cwdField.text = parsed.cwd
+                                        }
+                                    } else {
+                                        exeField.text = p
+                                    }
+                                } else {
+                                    exeField.text = p
+                                    if (nameField.text === "" || nameField.text === root.lastAutoName) {
+                                        var derived = controller.deriveCompanionName(p)
+                                        nameField.text = derived
+                                        root.lastAutoName = derived
+                                    }
                                 }
                             }
                         }

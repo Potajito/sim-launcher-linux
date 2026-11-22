@@ -128,20 +128,40 @@ Dialog {
 
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: 10
 
                 TextField {
                     id: gameSearchField
                     placeholderText: "Filter games by name or App ID…"
+                    placeholderTextColor: "#64748b"
                     Layout.fillWidth: true
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    verticalAlignment: Text.AlignVCenter
+                    selectByMouse: true
                     color: "#f8fafc"
-                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                    background: Rectangle {
+                        color: "#212433"
+                        border.color: gameSearchField.activeFocus ? "#00b4d8" : "#373e54"
+                        border.width: 1
+                        radius: 4
+                    }
                 }
 
                 CheckBox {
                     id: showToolsCheck
                     text: "Show runtimes & tools"
                     checked: false
+                    font.pixelSize: 13
+                    contentItem: Text {
+                        text: showToolsCheck.text
+                        font: showToolsCheck.font
+                        color: "#cbd5e1"
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: showToolsCheck.indicator.width + 6
+                    }
                 }
             }
 
@@ -311,16 +331,35 @@ Dialog {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "Binary / App:"; color: "#cbd5e1"; Layout.preferredWidth: 100 }
+                        spacing: 10
+                        Text { text: "Binary / App:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 100 }
                         TextField {
                             id: wizCompBin
-                            placeholderText: "Executable, AppImage, or Flatpak command"
+                            placeholderText: "Executable, AppImage, .desktop, or Flatpak command"
+                            placeholderTextColor: "#64748b"
                             Layout.fillWidth: true
+                            implicitHeight: 36
+                            font.pixelSize: 14
+                            leftPadding: 12
+                            rightPadding: 12
+                            verticalAlignment: Text.AlignVCenter
+                            selectByMouse: true
                             color: "#f8fafc"
-                            background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                            background: Rectangle {
+                                color: "#212433"
+                                border.color: wizCompBin.activeFocus ? "#00b4d8" : "#373e54"
+                                border.width: 1
+                                radius: 4
+                            }
                             onTextEdited: {
                                 if (typeof controller !== "undefined" && controller) {
-                                    if (wizCompName.text === "" || wizCompName.text === root.lastAutoCompanionName) {
+                                    if (text.endsWith(".desktop")) {
+                                        var parsed = controller.parseDesktopFile(text)
+                                        if (parsed && parsed.name && (wizCompName.text === "" || wizCompName.text === root.lastAutoCompanionName)) {
+                                            wizCompName.text = parsed.name
+                                            root.lastAutoCompanionName = parsed.name
+                                        }
+                                    } else if (wizCompName.text === "" || wizCompName.text === root.lastAutoCompanionName) {
                                         var derived = controller.deriveCompanionName(text)
                                         wizCompName.text = derived
                                         root.lastAutoCompanionName = derived
@@ -331,15 +370,29 @@ Dialog {
                         SimButton {
                             text: "Browse…"
                             variant: "secondary"
+                            implicitHeight: 36
                             onClicked: {
                                 if (typeof controller !== "undefined" && controller) {
-                                    var p = controller.browseFile("Select Application Executable or AppImage", "All Files (*);;AppImage (*.AppImage *.appimage);;Executables (*)")
+                                    var p = controller.browseFile("Select Application Executable, AppImage, or .desktop file", "Desktop Applications (*.desktop);;All Files (*);;AppImage (*.AppImage *.appimage);;Executables (*)")
                                     if (p) {
-                                        wizCompBin.text = p
-                                        if (wizCompName.text === "" || wizCompName.text === root.lastAutoCompanionName) {
-                                            var derived = controller.deriveCompanionName(p)
-                                            wizCompName.text = derived
-                                            root.lastAutoCompanionName = derived
+                                        if (p.endsWith(".desktop")) {
+                                            var parsed = controller.parseDesktopFile(p)
+                                            if (parsed && parsed.executable) {
+                                                wizCompBin.text = parsed.executable + (parsed.args && parsed.args.length ? (" " + parsed.args.join(" ")) : "")
+                                                if (parsed.name && (wizCompName.text === "" || wizCompName.text === root.lastAutoCompanionName)) {
+                                                    wizCompName.text = parsed.name
+                                                    root.lastAutoCompanionName = parsed.name
+                                                }
+                                            } else {
+                                                wizCompBin.text = p
+                                            }
+                                        } else {
+                                            wizCompBin.text = p
+                                            if (wizCompName.text === "" || wizCompName.text === root.lastAutoCompanionName) {
+                                                var derived = controller.deriveCompanionName(p)
+                                                wizCompName.text = derived
+                                                root.lastAutoCompanionName = derived
+                                            }
                                         }
                                     }
                                 }
@@ -349,18 +402,32 @@ Dialog {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "Name:"; color: "#cbd5e1"; Layout.preferredWidth: 100 }
+                        spacing: 10
+                        Text { text: "Name:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 100 }
                         TextField {
                             id: wizCompName
                             placeholderText: "Auto-derived or custom companion name"
+                            placeholderTextColor: "#64748b"
                             Layout.fillWidth: true
+                            implicitHeight: 36
+                            font.pixelSize: 14
+                            leftPadding: 12
+                            rightPadding: 12
+                            verticalAlignment: Text.AlignVCenter
+                            selectByMouse: true
                             color: "#f8fafc"
-                            background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                            background: Rectangle {
+                                color: "#212433"
+                                border.color: wizCompName.activeFocus ? "#00b4d8" : "#373e54"
+                                border.width: 1
+                                radius: 4
+                            }
                         }
-                        Text { text: "Stage:"; color: "#cbd5e1" }
+                        Text { text: "Stage:"; color: "#cbd5e1"; font.pixelSize: 14 }
                         SimComboBox {
                             id: wizCompStage
                             Layout.preferredWidth: 160
+                            implicitHeight: 36
                             textRole: "text"
                             valueRole: "value"
                             model: [
@@ -372,25 +439,51 @@ Dialog {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "Arguments:"; color: "#cbd5e1"; Layout.preferredWidth: 100 }
+                        spacing: 10
+                        Text { text: "Arguments:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 100 }
                         TextField {
                             id: wizCompArgs
                             placeholderText: "Arguments separated by spaces"
+                            placeholderTextColor: "#64748b"
                             Layout.fillWidth: true
+                            implicitHeight: 36
+                            font.pixelSize: 14
+                            leftPadding: 12
+                            rightPadding: 12
+                            verticalAlignment: Text.AlignVCenter
+                            selectByMouse: true
                             color: "#f8fafc"
-                            background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                            background: Rectangle {
+                                color: "#212433"
+                                border.color: wizCompArgs.activeFocus ? "#00b4d8" : "#373e54"
+                                border.width: 1
+                                radius: 4
+                            }
                         }
-                        Text { text: "Working dir:"; color: "#cbd5e1" }
+                        Text { text: "Working dir:"; color: "#cbd5e1"; font.pixelSize: 14 }
                         TextField {
                             id: wizCompCwd
                             placeholderText: "Optional"
+                            placeholderTextColor: "#64748b"
                             Layout.preferredWidth: 160
+                            implicitHeight: 36
+                            font.pixelSize: 14
+                            leftPadding: 12
+                            rightPadding: 12
+                            verticalAlignment: Text.AlignVCenter
+                            selectByMouse: true
                             color: "#f8fafc"
-                            background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                            background: Rectangle {
+                                color: "#212433"
+                                border.color: wizCompCwd.activeFocus ? "#00b4d8" : "#373e54"
+                                border.width: 1
+                                radius: 4
+                            }
                         }
                         SimButton {
                             text: "+ Add"
                             variant: "primary"
+                            implicitHeight: 36
                             onClicked: {
                                 var bin = wizCompBin.text.trim()
                                 if (!bin) return
@@ -526,7 +619,11 @@ Dialog {
             // Explanation box for outermost-to-innermost ordering
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: wizWrapHelp.implicitHeight + 16
+                Layout.topMargin: 10
+                Layout.bottomMargin: 8
+                Layout.leftMargin: 4
+                Layout.rightMargin: 4
+                implicitHeight: wizWrapHelp.implicitHeight + 24
                 color: "#182234"
                 border.color: "#2563eb"
                 border.width: 1
@@ -535,11 +632,14 @@ Dialog {
                 ColumnLayout {
                     id: wizWrapHelp
                     anchors.fill: parent
-                    anchors.margins: 10
-                    spacing: 4
+                    anchors.topMargin: 12
+                    anchors.bottomMargin: 12
+                    anchors.leftMargin: 16
+                    anchors.rightMargin: 16
+                    spacing: 6
 
                     RowLayout {
-                        spacing: 6
+                        spacing: 8
                         Rectangle {
                             width: 18
                             height: 18
@@ -588,17 +688,31 @@ Dialog {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "Executable:"; color: "#cbd5e1"; Layout.preferredWidth: 100 }
+                        spacing: 10
+                        Text { text: "Executable:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 100 }
                         TextField {
                             id: wizWrapExe
                             placeholderText: "Binary or AppImage (e.g. /usr/bin/bwrap or /opt/irffb-proton)"
+                            placeholderTextColor: "#64748b"
                             Layout.fillWidth: true
+                            implicitHeight: 36
+                            font.pixelSize: 14
+                            leftPadding: 12
+                            rightPadding: 12
+                            verticalAlignment: Text.AlignVCenter
+                            selectByMouse: true
                             color: "#f8fafc"
-                            background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                            background: Rectangle {
+                                color: "#212433"
+                                border.color: wizWrapExe.activeFocus ? "#00b4d8" : "#373e54"
+                                border.width: 1
+                                radius: 4
+                            }
                         }
                         SimButton {
                             text: "Browse…"
                             variant: "secondary"
+                            implicitHeight: 36
                             onClicked: {
                                 if (typeof controller !== "undefined" && controller) {
                                     var p = controller.browseFile("Select Wrapper Executable", "All Files (*);;Executables (*)")
@@ -610,17 +724,31 @@ Dialog {
 
                     RowLayout {
                         Layout.fillWidth: true
-                        Text { text: "Arguments:"; color: "#cbd5e1"; Layout.preferredWidth: 100 }
+                        spacing: 10
+                        Text { text: "Arguments:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 100 }
                         TextField {
                             id: wizWrapArgs
                             placeholderText: "Arguments separated by spaces"
+                            placeholderTextColor: "#64748b"
                             Layout.fillWidth: true
+                            implicitHeight: 36
+                            font.pixelSize: 14
+                            leftPadding: 12
+                            rightPadding: 12
+                            verticalAlignment: Text.AlignVCenter
+                            selectByMouse: true
                             color: "#f8fafc"
-                            background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                            background: Rectangle {
+                                color: "#212433"
+                                border.color: wizWrapArgs.activeFocus ? "#00b4d8" : "#373e54"
+                                border.width: 1
+                                radius: 4
+                            }
                         }
                         SimButton {
                             text: "+ Add Wrapper"
                             variant: "primary"
+                            implicitHeight: 36
                             onClicked: {
                                 var exe = wizWrapExe.text.trim()
                                 if (!exe) return
@@ -762,10 +890,12 @@ Dialog {
                 font.pixelSize: 18
             }
 
-            // Recommended presets
+            // Recommended presets (2 Columns)
             ColumnLayout {
                 Layout.fillWidth: true
-                spacing: 4
+                spacing: 6
+                Layout.topMargin: 2
+                Layout.bottomMargin: 4
 
                 Text {
                     text: "Recommended popular gaming & simulation variables (click to add):"
@@ -774,44 +904,37 @@ Dialog {
                     font.bold: true
                 }
 
-                ScrollView {
+                GridLayout {
+                    columns: 2
+                    columnSpacing: 8
+                    rowSpacing: 6
                     Layout.fillWidth: true
-                    implicitWidth: 0
-                    Layout.preferredHeight: 38
-                    contentWidth: wizPresetRow.implicitWidth
-                    clip: true
-                    ScrollBar.horizontal.policy: ScrollBar.AsNeeded
-                    ScrollBar.vertical.policy: ScrollBar.AlwaysOff
 
-                    Row {
-                        id: wizPresetRow
-                        spacing: 6
-
-                        Repeater {
-                            model: (typeof controller !== "undefined" && controller && controller.recommendedEnvVars) ? controller.recommendedEnvVars : []
-                            delegate: SimButton {
-                                text: "+ " + modelData.key + "=" + modelData.value
-                                implicitHeight: 28
-                                font.pixelSize: 13
-                                ToolTip.visible: hovered
-                                ToolTip.text: modelData.desc || ""
-                                ToolTip.delay: 300
-                                onClicked: {
-                                    var arr = root.wizardEnv.slice()
-                                    var found = false
-                                    for (var i = 0; i < arr.length; i++) {
-                                        if (arr[i].key === modelData.key) {
-                                            arr[i].value = modelData.value
-                                            arr[i].is_unset = false
-                                            found = true
-                                            break
-                                        }
+                    Repeater {
+                        model: (typeof controller !== "undefined" && controller && controller.recommendedEnvVars) ? controller.recommendedEnvVars : []
+                        delegate: SimButton {
+                            Layout.fillWidth: true
+                            implicitHeight: 32
+                            font.pixelSize: 12
+                            text: "+ " + modelData.key + "=" + (modelData.value === "" ? "\"\"" : modelData.value)
+                            ToolTip.visible: hovered
+                            ToolTip.text: modelData.desc || ""
+                            ToolTip.delay: 300
+                            onClicked: {
+                                var arr = root.wizardEnv.slice()
+                                var found = false
+                                for (var i = 0; i < arr.length; i++) {
+                                    if (arr[i].key === modelData.key) {
+                                        arr[i].value = modelData.value
+                                        arr[i].is_unset = false
+                                        found = true
+                                        break
                                     }
-                                    if (!found) {
-                                        arr.push({ key: modelData.key, value: modelData.value, is_unset: false })
-                                    }
-                                    root.wizardEnv = arr
                                 }
+                                if (!found) {
+                                    arr.push({ key: modelData.key, value: modelData.value, is_unset: false })
+                                }
+                                root.wizardEnv = arr
                             }
                         }
                     }
@@ -821,35 +944,71 @@ Dialog {
             // Custom variable input
             RowLayout {
                 Layout.fillWidth: true
+                Layout.leftMargin: 2
+                Layout.rightMargin: 2
                 spacing: 8
 
                 TextField {
                     id: wizEnvKey
                     placeholderText: "VARIABLE_NAME"
-                    Layout.preferredWidth: 200
+                    placeholderTextColor: "#64748b"
+                    Layout.preferredWidth: 180
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    verticalAlignment: Text.AlignVCenter
+                    selectByMouse: true
                     color: "#f8fafc"
-                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                    background: Rectangle {
+                        color: "#212433"
+                        border.color: wizEnvKey.activeFocus ? "#00b4d8" : "#373e54"
+                        border.width: 1
+                        radius: 4
+                    }
                 }
 
-                Text { text: "="; color: "#64748b"; font.bold: true }
+                Text { text: "="; color: "#64748b"; font.bold: true; font.pixelSize: 14 }
 
                 TextField {
                     id: wizEnvVal
                     placeholderText: wizEnvUnset.checked ? "(Unset from environment)" : "Value (\"\" for empty)"
+                    placeholderTextColor: "#64748b"
                     enabled: !wizEnvUnset.checked
                     Layout.fillWidth: true
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    verticalAlignment: Text.AlignVCenter
+                    selectByMouse: true
                     color: "#f8fafc"
-                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                    background: Rectangle {
+                        color: "#212433"
+                        border.color: wizEnvVal.activeFocus ? "#00b4d8" : "#373e54"
+                        border.width: 1
+                        radius: 4
+                    }
                 }
 
                 CheckBox {
                     id: wizEnvUnset
                     text: "Unset"
+                    font.pixelSize: 13
+                    contentItem: Text {
+                        text: wizEnvUnset.text
+                        font: wizEnvUnset.font
+                        color: "#cbd5e1"
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: wizEnvUnset.indicator.width + 6
+                    }
                 }
 
                 SimButton {
                     text: "+ Add"
                     variant: "primary"
+                    implicitHeight: 36
+                    implicitWidth: 80
                     onClicked: {
                         var k = wizEnvKey.text.trim()
                         if (!k) return
@@ -892,13 +1051,16 @@ Dialog {
                     model: root.wizardEnv
                     delegate: Rectangle {
                         width: addedEnvList.width
-                        height: 40
+                        height: 44
                         color: "#1e2233"
                         radius: 4
 
                         RowLayout {
                             anchors.fill: parent
-                            anchors.margins: 6
+                            anchors.leftMargin: 12
+                            anchors.rightMargin: 12
+                            anchors.topMargin: 4
+                            anchors.bottomMargin: 4
                             spacing: 8
 
                             Text {
@@ -954,13 +1116,32 @@ Dialog {
 
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Profile Name:"; color: "#cbd5e1"; Layout.preferredWidth: 120 }
+                Layout.topMargin: 6
+                Layout.bottomMargin: 6
+                Layout.leftMargin: 2
+                Layout.rightMargin: 2
+                spacing: 12
+
+                Text { text: "Profile Name:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 120 }
                 TextField {
                     id: finalProfileName
+                    objectName: "finalProfileName"
                     text: root.profileName || root.selectedGameName || "New Profile"
+                    placeholderTextColor: "#64748b"
                     Layout.fillWidth: true
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    verticalAlignment: Text.AlignVCenter
+                    selectByMouse: true
                     color: "#f8fafc"
-                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                    background: Rectangle {
+                        color: "#212433"
+                        border.color: finalProfileName.activeFocus ? "#00b4d8" : "#373e54"
+                        border.width: 1
+                        radius: 4
+                    }
                     onTextEdited: root.profileName = text
                 }
             }

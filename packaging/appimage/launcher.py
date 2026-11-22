@@ -10,6 +10,8 @@ for key, value in sys._sim_launcher_qt_environment.items():
         os.environ[key] = value
 del sys._sim_launcher_qt_environment
 
+os.environ.setdefault("QT_USE_PORTAL", "1")
+
 from sim_launcher.ui import main
 
 raise SystemExit(main())

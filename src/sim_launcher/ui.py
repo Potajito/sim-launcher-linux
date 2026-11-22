@@ -10,6 +10,10 @@ from dataclasses import asdict
 import json
 import os
 from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
 import sys
 from typing import Any
 
@@ -17,9 +21,11 @@ from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtQuickWidgets import QQuickWidget
-from PySide6.QtWidgets import (QApplication, QFileDialog, QLabel, QLineEdit,
-                               QMainWindow, QMessageBox, QPlainTextEdit)
+from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout,
+                               QLabel, QLineEdit, QMainWindow, QMessageBox,
+                               QPushButton, QPlainTextEdit, QVBoxLayout)
 
+from .desktop_entry import parse_desktop_entry
 from .preflight import PreflightReport, run_preflight
 from .profile import Command, Readiness, Step, Wrapper
 from .profile_repo import SteamProfileRepository
@@ -27,6 +33,200 @@ from .session_runner import SessionRunner, default_socket_path
 from .steam_discovery import SteamGame, discover_steam_games
 from .steam_profile import SteamProfile, SteamProfileStore, _read_steam_profile, validate_steam_profile
 from .steam_setup import prepare_steam_setup, preview_steam_setup
+
+
+def _qt_to_kdialog_filter(filter_str: str) -> str:
+    if not filter_str:
+        return "*"
+    entries = [f.strip() for f in filter_str.split(";;") if f.strip()]
+    k_parts = []
+    for entry in entries:
+        m = re.match(r"^(.*?)\s*\((.*?)\)$", entry)
+        if m:
+            desc = m.group(1).strip()
+            patterns = m.group(2).strip()
+            k_parts.append(f"{patterns} | {desc}")
+        else:
+            k_parts.append(entry)
+    return "\n".join(k_parts)
+
+
+class ConfirmDiscardDialog(QDialog):
+    """Modal dialog matching dark motorsport QtQuick aesthetics for unsaved changes."""
+
+    def __init__(self, parent=None, profile_name=""):
+        super().__init__(parent)
+        self.setWindowTitle("Unsaved Changes")
+        self.setModal(True)
+        self.setFixedSize(480, 190)
+        self.setStyleSheet("""
+            QDialog {
+                background-color: #141722;
+                border: 1px solid #282d40;
+                border-radius: 8px;
+            }
+            QLabel#titleText {
+                color: #00b4d8;
+                font-size: 16px;
+                font-weight: bold;
+            }
+            QLabel#descText {
+                color: #cbd5e1;
+                font-size: 14px;
+            }
+            QPushButton {
+                font-size: 13px;
+                font-weight: bold;
+                border-radius: 4px;
+                padding: 7px 16px;
+                min-width: 90px;
+            }
+            QPushButton#cancelBtn {
+                background-color: #1e2233;
+                color: #f8fafc;
+                border: 1px solid #2c3147;
+            }
+            QPushButton#cancelBtn:hover {
+                background-color: #272d42;
+                border-color: #3b425f;
+            }
+            QPushButton#discardBtn {
+                background-color: #b91c1c;
+                color: #ffffff;
+                border: 1px solid #dc2626;
+            }
+            QPushButton#discardBtn:hover {
+                background-color: #dc2626;
+            }
+            QPushButton#saveBtn {
+                background-color: #00b4d8;
+                color: #0b1120;
+                border: 1px solid #38bdf8;
+            }
+            QPushButton#saveBtn:hover {
+                background-color: #38bdf8;
+            }
+        """)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(14)
+
+        title = QLabel("Unsaved Changes")
+        title.setObjectName("titleText")
+        layout.addWidget(title)
+
+        msg = f"You have unsaved changes in profile '{profile_name}'. What would you like to do?" if profile_name else "You have unsaved changes. What would you like to do?"
+        desc = QLabel(msg)
+        desc.setObjectName("descText")
+        desc.setWordWrap(True)
+        layout.addWidget(desc)
+
+        layout.addStretch()
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(10)
+
+        cancel_btn = QPushButton("Cancel")
+        cancel_btn.setObjectName("cancelBtn")
+        cancel_btn.clicked.connect(self.reject)
+        btn_row.addWidget(cancel_btn)
+
+        btn_row.addStretch()
+
+        discard_btn = QPushButton("Discard Changes")
+        discard_btn.setObjectName("discardBtn")
+        discard_btn.clicked.connect(lambda: self.done(2))
+        btn_row.addWidget(discard_btn)
+
+        save_btn = QPushButton("Save Changes")
+        save_btn.setObjectName("saveBtn")
+        save_btn.clicked.connect(lambda: self.done(1))
+        btn_row.addWidget(save_btn)
+
+        layout.addLayout(btn_row)
+
+
+class ActiveSessionCloseDialog(QDialog):
+    """Modal dialog matching dark motorsport aesthetics for active session warning."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Active Simulator Session")
+        self.setModal(True)
+        self.setFixedSize(480, 190)
+        self.setStyleSheet("""
+            QDialog {
+                background-color: #141722;
+                border: 1px solid #282d40;
+                border-radius: 8px;
+            }
+            QLabel#titleText {
+                color: #f59e0b;
+                font-size: 16px;
+                font-weight: bold;
+            }
+            QLabel#descText {
+                color: #cbd5e1;
+                font-size: 14px;
+            }
+            QPushButton {
+                font-size: 13px;
+                font-weight: bold;
+                border-radius: 4px;
+                padding: 7px 16px;
+                min-width: 90px;
+            }
+            QPushButton#cancelBtn {
+                background-color: #1e2233;
+                color: #f8fafc;
+                border: 1px solid #2c3147;
+            }
+            QPushButton#cancelBtn:hover {
+                background-color: #272d42;
+                border-color: #3b425f;
+            }
+            QPushButton#stopBtn {
+                background-color: #b91c1c;
+                color: #ffffff;
+                border: 1px solid #dc2626;
+            }
+            QPushButton#stopBtn:hover {
+                background-color: #dc2626;
+            }
+        """)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 20)
+        layout.setSpacing(14)
+
+        title = QLabel("Active Simulator Session")
+        title.setObjectName("titleText")
+        layout.addWidget(title)
+
+        desc = QLabel("A simulator session is currently active. Closing the window will attempt to stop it.\n\nDo you want to stop the session and close?")
+        desc.setObjectName("descText")
+        desc.setWordWrap(True)
+        layout.addWidget(desc)
+
+        layout.addStretch()
+
+        btn_row = QHBoxLayout()
+        btn_row.setSpacing(10)
+
+        cancel_btn = QPushButton("Cancel")
+        cancel_btn.setObjectName("cancelBtn")
+        cancel_btn.clicked.connect(self.reject)
+        btn_row.addWidget(cancel_btn)
+
+        btn_row.addStretch()
+
+        stop_btn = QPushButton("Stop & Close")
+        stop_btn.setObjectName("stopBtn")
+        stop_btn.clicked.connect(self.accept)
+        btn_row.addWidget(stop_btn)
+
+        layout.addLayout(btn_row)
 
 
 class MainWindow(QMainWindow):
@@ -437,6 +637,9 @@ class MainWindow(QMainWindow):
 
     @Slot(str)
     def loadProfileById(self, profile_id: str) -> None:
+        if self._dirty and profile_id != self._current_profile_id:
+            if not self._confirm_discard():
+                return
         try:
             prof = self.repo.load_profile(profile_id)
             self._current_profile_id = profile_id
@@ -704,11 +907,20 @@ class MainWindow(QMainWindow):
         self._mark_dirty()
         self.currentProfileChanged.emit()
 
+    @Slot(str, result="QVariantMap")
+    def parseDesktopFile(self, path: str) -> dict[str, Any]:
+        return parse_desktop_entry(path)
+
     @Slot(str, result=str)
     def deriveCompanionName(self, executable: str) -> str:
         text = (executable or "").strip()
         if not text:
             return ""
+        if text.endswith(".desktop"):
+            parsed = parse_desktop_entry(text)
+            if parsed.get("name"):
+                return parsed["name"]
+            return Path(text).stem
         parts = text.split()
         if parts and parts[0] == "flatpak" and len(parts) >= 3 and parts[1] == "run":
             app_id = parts[2]
@@ -1103,11 +1315,71 @@ class MainWindow(QMainWindow):
 
     @Slot(str, str, result=str)
     def browseFile(self, title: str, filter_str: str) -> str:
+        # Check for KDE session and kdialog first for full-featured native KDE file picker
+        if shutil.which("kdialog") and ("KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "") or os.environ.get("KDE_SESSION_VERSION")):
+            try:
+                cmd = ["kdialog", "--title", title, "--getopenfilename", str(Path.home())]
+                kde_filter = _qt_to_kdialog_filter(filter_str)
+                if kde_filter:
+                    cmd.append(kde_filter)
+                try:
+                    win_id = int(self.winId())
+                    if win_id:
+                        cmd.extend(["--attach", str(win_id)])
+                except Exception:
+                    pass
+                proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+                if proc.returncode == 0 and proc.stdout.strip():
+                    return proc.stdout.strip()
+                if proc.returncode != 0:
+                    return ""
+            except Exception:
+                pass
+
+        if shutil.which("zenity") and ("GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "")):
+            try:
+                cmd = ["zenity", "--file-selection", "--title", title]
+                proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+                if proc.returncode == 0 and proc.stdout.strip():
+                    return proc.stdout.strip()
+                if proc.returncode != 0:
+                    return ""
+            except Exception:
+                pass
+
         path, _ = QFileDialog.getOpenFileName(self, title, "", filter_str)
         return path or ""
 
     @Slot(str, result=str)
     def browseDirectory(self, title: str) -> str:
+        if shutil.which("kdialog") and ("KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "") or os.environ.get("KDE_SESSION_VERSION")):
+            try:
+                cmd = ["kdialog", "--title", title, "--getexistingdirectory", str(Path.home())]
+                try:
+                    win_id = int(self.winId())
+                    if win_id:
+                        cmd.extend(["--attach", str(win_id)])
+                except Exception:
+                    pass
+                proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+                if proc.returncode == 0 and proc.stdout.strip():
+                    return proc.stdout.strip()
+                if proc.returncode != 0:
+                    return ""
+            except Exception:
+                pass
+
+        if shutil.which("zenity") and ("GNOME" in os.environ.get("XDG_CURRENT_DESKTOP", "")):
+            try:
+                cmd = ["zenity", "--file-selection", "--directory", "--title", title]
+                proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
+                if proc.returncode == 0 and proc.stdout.strip():
+                    return proc.stdout.strip()
+                if proc.returncode != 0:
+                    return ""
+            except Exception:
+                pass
+
         path = QFileDialog.getExistingDirectory(self, title)
         return path or ""
 
@@ -1137,21 +1409,21 @@ class MainWindow(QMainWindow):
             return True
         if os.environ.get("QT_QPA_PLATFORM") == "offscreen":
             return True
-        return (QMessageBox.question(
-            self, "Unsaved changes", "Discard unsaved changes?",
-            QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
-            QMessageBox.StandardButton.Cancel) == QMessageBox.StandardButton.Discard)
+        dlg = ConfirmDiscardDialog(self, self._current_profile.name or self._current_profile_id)
+        code = dlg.exec()
+        if code == 1:
+            return self.save_profile()
+        elif code == 2:
+            return True
+        return False
 
     def closeEvent(self, event):
         if self._runner.is_active:
-            res = QMessageBox.warning(
-                self, "Active Session",
-                "A simulator session is currently active. Closing the window will attempt to stop it.\n\nClose anyway?",
-                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-                QMessageBox.StandardButton.No)
-            if res != QMessageBox.StandardButton.Yes:
-                event.ignore()
-                return
+            if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
+                dlg = ActiveSessionCloseDialog(self)
+                if dlg.exec() != QDialog.DialogCode.Accepted:
+                    event.ignore()
+                    return
             self._runner.end_session()
             self._runner.wait_until_finished(timeout=2.0)
 
@@ -1162,6 +1434,7 @@ class MainWindow(QMainWindow):
 
 
 def main():
+    os.environ.setdefault("QT_USE_PORTAL", "1")
     app = QApplication.instance() or QApplication(sys.argv)
     window = MainWindow()
     window.show()
