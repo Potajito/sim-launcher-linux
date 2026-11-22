@@ -239,12 +239,13 @@ def parse_app_manifest(manifest_path: Path) -> SteamGame | None:
         return None
 
 
-def discover_steam_games(extra_steam_paths: list[Path] | None = None) -> list[SteamGame]:
+def discover_steam_games(extra_steam_paths: list[Path] | None = None,
+                         include_default_roots: bool = True) -> list[SteamGame]:
     """Discover all installed Steam games (both Proton and native) across all detected libraries.
 
     Returns a sorted list of SteamGame objects (games first, then tools; alphabetically by name).
     """
-    roots = default_steam_roots()
+    roots = default_steam_roots() if include_default_roots else []
     if extra_steam_paths:
         roots.extend(extra_steam_paths)
 

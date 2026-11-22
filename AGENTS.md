@@ -33,3 +33,15 @@ Prioritize the first working iRacing profile and the milestones in the build pla
 - Handle failures, readiness, timeouts, cancellation and cleanup explicitly. Only automatically stop processes the launcher can establish it owns and that the user configured it to stop; leave Steam and pre-existing apps alone.
 - Provide a safe Steam bridge pass-through when no valid launch request exists. Protect against stale requests and document any limits identified during testing.
 - Make focused changes, add meaningful tests for behavior and run checks appropriate to the work. Do not claim live device or gameplay verification without performing it.
+
+## UI visual consistency and styling principles
+
+- **Consistent Qt Quick theme**: Always use the project's custom Qt Quick components (`SimButton`, `SimComboBox`, `SimTabBar`, `SimTabButton`) instead of unstyled standard controls (`Button`, `ComboBox`, `TabBar`, `TabButton`). Keep `QQuickStyle.setStyle("Basic")` active to prevent native platform Qt Widgets / Fusion skins from overriding dark motorsport aesthetics.
+- **Semantic button variants**: Style buttons according to their role (`variant: "primary"` for primary calls-to-action like Launch/Save/Run/Create in cyan `#00b4d8`, `"secondary"` for general actions in `#1e2233` with `#2c3147` border, `"danger"` for destructive actions like Delete/Cancel/Remove in `#b91c1c`, and `"outline"` for triggers).
+- **No leading emojis or phantom spacing**: Do not prepend emojis or extra whitespace to button, tab, or dialog labels (e.g., use "Setup Wizard", "Session", "Profiles", "Launch Simulator", not "🧙 Setup Wizard" or "🚀 Session"). Linux desktop font configurations often lack emoji glyphs or map them to wide blank rectangles, creating unwanted leading gaps.
+- **Layout bounds and minimum window size**: Design and verify all views and navigation bars for the minimum supported window size of 850×680 without horizontal or vertical truncation.
+- **Prevent layout blowout from child elements**:
+  - Always constrain `Image` elements in `RowLayout` or `ColumnLayout` with `Layout.preferredWidth`, `Layout.preferredHeight`, and `sourceSize` so vector SVGs do not expand to their viewBox dimensions (e.g. 256px).
+  - Horizontal scroll containers (e.g., preset chips in `ScrollView`) must specify `implicitWidth: 0` (or a bounded width) and use a simple `Row` rather than `RowLayout` to prevent children from inflating parent layouts.
+  - Descriptive text rows must specify `wrapMode: Text.WordWrap`, `Layout.fillWidth: true`, and `elide: Text.ElideRight` where applicable.
+- **Branding and icon synchronization**: Keep the official vector SVG icon (wheel with arrow) synchronized between `src/sim_launcher/qml/sim-launcher.svg` and `packaging/appimage/sim-launcher.svg`. Maintain `MainWindow.setWindowIcon`.

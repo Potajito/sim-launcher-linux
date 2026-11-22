@@ -87,3 +87,15 @@ A graphical desktop environment is required. For testing in headless or containe
   - Startup cancellation cleanly halts unstarted processes and stops owned companions.
   - When Steam has been invoked, an uncertain state or bridge exit prompts the user with clear guidance: check Steam/game window, then click **End Session & Clean Up** to confirm game exit before owned companions are stopped.
   - Closing the window during an active session prompts for confirmation and gracefully coordinates cleanup before terminating.
+
+### 8. Visual Design System and Component Styling
+- **Custom Qt Quick Components:**
+  - `SimButton`: Consistent motorsport-themed button supporting `primary` (cyan `#00b4d8`), `secondary` (`#1e2233`), `danger` (`#b91c1c`), and `outline` variants.
+  - `SimComboBox`: Custom dropdown with dark styling, vector chevron indicator, and styled popup delegate list.
+  - `SimTabBar` & `SimTabButton`: Modern dark tab navigation with active state highlights, eliminating native Qt Widgets / Fusion platform styling.
+- **Iconography and Typography:**
+  - Standardized vector SVG application icon (`wheel with arrow`) located at `src/sim_launcher/qml/sim-launcher.svg` and `packaging/appimage/sim-launcher.svg`.
+  - Button and tab labels avoid leading emojis or whitespace to ensure clean rendering across diverse Linux font configurations.
+- **Layout Robustness:**
+  - Responsive down to the minimum supported window size of 850×680.
+  - Layout elements specify explicit sizing or bounded scrollbars (`implicitWidth: 0`) to prevent vector assets or long rows from overrunning view bounds.

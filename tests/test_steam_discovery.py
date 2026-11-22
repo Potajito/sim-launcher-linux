@@ -221,7 +221,7 @@ def test_discover_steam_games_includes_native_and_proton(tmp_path: Path):
     """
     (lib1_apps / "libraryfolders.vdf").write_text(vdf, encoding="utf-8")
 
-    games = discover_steam_games(extra_steam_paths=[lib1])
+    games = discover_steam_games(extra_steam_paths=[lib1], include_default_roots=False)
     # Expect 3 items: Dota 2, iRacing, Steam Linux Runtime
     assert len(games) == 3
 
