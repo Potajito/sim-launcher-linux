@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sim Launcher
+Comment=Launch simulators and companion applications
+Exec=sim-launcher
+Icon=sim-launcher
+Categories=Game;Utility;
+Terminal=false

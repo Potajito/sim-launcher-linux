@@ -1,0 +1,66 @@
+name: Build and release AppImage
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    name: Build x86_64 AppImage
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.13
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install AppImage build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes squashfs-tools
+
+      - name: Build AppImage
+        run: ./tools/build_appimage.sh
+
+      - name: Smoke test AppImage
+        run: |
+          test_home=$(mktemp -d)
+          set +e
+          timeout 15s env HOME="$test_home" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
+            ./dist/Sim_Launcher-x86_64.AppImage --appimage-extract-and-run > smoke.log 2>&1
+          status=$?
+          set -e
+          cat smoke.log
+          test "$status" -eq 124
+          ! grep -E 'QML load errors:|Traceback \(most recent call last\)|module ".*" is not installed' smoke.log
+
+      - name: Publish commit release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: main-${{ github.sha }}
+          RELEASE_ASSET: dist/Sim_Launcher-x86_64.AppImage
+        run: |
+          notes_file=$(mktemp)
+          cat > "$notes_file" <<EOF
+          Automated AppImage build from commit $GITHUB_SHA.
+
+          This is an automated build from the main branch.
+          EOF
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" "$RELEASE_ASSET" \
+              --repo "$GITHUB_REPOSITORY" \
+              --clobber
+          else
+            gh release create "$RELEASE_TAG" "$RELEASE_ASSET" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" \
+              --title "Main build ${GITHUB_SHA:0:12}" \
+              --notes-file "$notes_file"
+          fi

@@ -1,0 +1,382 @@
+"""Offscreen tests for the desktop Steam profile editor and QtQuick UI."""
+import json
+import os
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+from PySide6.QtWidgets import QApplication
+import pytest
+
+from sim_launcher.profile import Command, Readiness, Step, Wrapper
+from sim_launcher.profile_repo import SteamProfileRepository
+from sim_launcher.steam_profile import SteamProfile, SteamProfileStore
+from sim_launcher.ui import MainWindow
+
+
+@pytest.fixture(scope="module")
+def qt_app():
+    return QApplication.instance() or QApplication([])
+
+
+def complete_profile() -> SteamProfile:
+    return SteamProfile(
+        name="Test iRacing",
+        app_id="266410",
+        environment={"EMPTY_VALUE": "", "REMOVE_ME": None, "RADV_PERFMODE": "high"},
+        wrappers=(
+            Wrapper("/usr/bin/bwrap", ("--ro-bind", "/path with spaces/hosts", "/etc/hosts", "--")),
+            Wrapper("/home/user/bin/irffb-proton", ("--mode", "wheel with spaces")),
+        ),
+        before=(Step("wheel setup", Command("/opt/wheel setup", ("--device", "wheel 1"), env={"EMPTY_ARG": ""}),
+                     Readiness("path", "/dev/input/irffb", 12), required=True, stop_on_end=True),),
+        after=(Step("telemetry", Command("/opt/telemetry", ("--profile", "road course")),
+                    Readiness("delay", 0.25, 5), required=False, stop_on_end=False),),
+        steam_executable="/usr/bin/steam-client",
+        request_timeout=42,
+    )
+
+
+def test_editor_round_trips_full_profile_and_argument_boundaries(tmp_path, qt_app):
+    store = SteamProfileStore(tmp_path / "steam-profile.json")
+    window = MainWindow(store=store)
+    expected = complete_profile()
+
+    window.load_profile(expected)
+    assert window.profile_from_fields() == expected
+    window.save_profile()
+
+    assert store.load() == expected
+    window.close()
+
+
+def test_iracing_template_uses_supplied_host_paths(tmp_path, qt_app):
+    store = SteamProfileStore(tmp_path / "steam-profile.json")
+    window = MainWindow(store=store)
+    hosts = str(tmp_path / "machine config" / "hosts")
+    irffb = str(tmp_path / "machine tools" / "irffb-proton")
+
+    window.apply_iracing_template(hosts_path=hosts, wrapper_path=irffb)
+    profile = window.profile_from_fields()
+
+    assert profile.app_id == "266410"
+    assert hosts in [arg for wrapper in profile.wrappers for arg in wrapper.args]
+    assert irffb in [wrapper.executable for wrapper in profile.wrappers]
+    # Empty and unset values are distinct in the profile template as well.
+    assert profile.environment.get("LD_PRELOAD", object()) == ""
+    assert profile.environment.get("WINEDEBUG") == "+timestamp,fixme-all"
+    # The template is intentionally marked as a change, which normally asks
+    # before discarding it on window close.
+    window._dirty = False
+    window.close()
+
+
+@pytest.mark.parametrize("invalid_document", [
+    "{truncated",
+    '{"version":2,"kind":"steam","profile":{}}\n',
+    '{"version":1,"kind":"steam","profile":{"name":"old","app_id":"1","new_field":true}}\n',
+])
+def test_editor_save_preserves_invalid_or_newer_profile_file(tmp_path, qt_app, invalid_document):
+    path = tmp_path / "steam-profile.json"
+    path.write_text(invalid_document, encoding="utf-8")
+    store = SteamProfileStore(path)
+    window = MainWindow(store=store)
+    window.load_profile(complete_profile())
+
+    assert window.save_profile() is False
+    assert "not saved" in window.status.text().lower()
+    assert path.read_text(encoding="utf-8") == invalid_document
+    window.close()
+
+
+def test_ui_profile_list_create_duplicate_delete(tmp_path, qt_app):
+    repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles",
+                                  legacy_file=tmp_path / "steam-profile.json")
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+
+    # Initial profile list has default
+    assert len(window.profilesList) >= 1
+
+    # Create new profile
+    window.newProfile("Assetto Corsa")
+    assert window.currentProfileName == "Assetto Corsa"
+    assert any(p["name"] == "Assetto Corsa" for p in window.profilesList)
+
+    # Duplicate profile
+    window.duplicateCurrentProfile("Assetto Corsa (Alt)")
+    assert window.currentProfileName == "Assetto Corsa (Alt)"
+
+    # Delete duplicate
+    window.deleteCurrentProfile()
+    assert not any(p["name"] == "Assetto Corsa (Alt)" for p in window.profilesList)
+    window.close()
+
+
+def test_ui_companion_and_wrapper_controls(tmp_path, qt_app):
+    store = SteamProfileStore(tmp_path / "steam-profile.json")
+    window = MainWindow(store=store)
+
+    # Add companion before
+    step_data = {
+        "name": "TinyPedal",
+        "command_executable": "/usr/bin/tinypedal",
+        "command_args": ["--port", "8080"],
+        "readiness_kind": "delay",
+        "readiness_value": 1.5,
+        "readiness_timeout": 15.0,
+        "required": True,
+        "stop_on_end": True,
+    }
+    window.addCompanionStep("before", step_data)
+    assert len(window.currentProfileBefore) == 1
+    assert window.currentProfileBefore[0]["name"] == "TinyPedal"
+
+    # Update companion
+    step_data["name"] = "TinyPedal Updated"
+    window.updateCompanionStep("before", 0, step_data)
+    assert window.currentProfileBefore[0]["name"] == "TinyPedal Updated"
+
+    # Add wrapper
+    w_data = {"executable": "/usr/bin/bwrap", "args": ["--dev-bind", "/", "/"]}
+    window.addWrapper(w_data)
+    assert len(window.currentProfileWrappers) == 1
+    assert window.currentProfileWrappers[0]["executable"] == "/usr/bin/bwrap"
+
+    # Remove wrapper
+    window.removeWrapper(0)
+    assert len(window.currentProfileWrappers) == 0
+
+    # Remove companion
+    window.removeCompanionStep("before", 0)
+    assert len(window.currentProfileBefore) == 0
+    window.close()
+
+
+def test_ui_environment_controls(tmp_path, qt_app):
+    store = SteamProfileStore(tmp_path / "steam-profile.json")
+    window = MainWindow(store=store)
+
+    window.addEnvVar("RADV_PERFMODE", "high")
+    assert any(e["key"] == "RADV_PERFMODE" and e["value"] == "high" for e in window.currentProfileEnv)
+
+    # Update to unset
+    idx = [i for i, e in enumerate(window.currentProfileEnv) if e["key"] == "RADV_PERFMODE"][0]
+    window.updateEnvValue(idx, "", True)
+    assert window.currentProfileEnv[idx]["is_unset"] is True
+
+    # Remove
+    window.removeEnvVar(idx)
+    assert not any(e["key"] == "RADV_PERFMODE" for e in window.currentProfileEnv)
+    window.close()
+
+
+def test_ui_preflight_and_setup_review_bundle(tmp_path, qt_app):
+    store = SteamProfileStore(tmp_path / "steam-profile.json")
+    window = MainWindow(store=store)
+    window.load_profile(complete_profile())
+
+    # Run preflight
+    window.runPreflight()
+    assert window.preflightStatus in ("pass", "warning", "error")
+    assert len(window.preflightItems) > 0
+
+    # Check generated launch options
+    options = window.steamLaunchOptions
+    assert "--socket" in options
+    assert "%command%" in options
+
+    # Create review bundle
+    bundle_dir = tmp_path / "review-bundle"
+    msg = window.generateReviewBundle(str(bundle_dir), "ORIGINAL_OPTIONS %command%")
+    assert "Review bundle created" in msg
+    assert (bundle_dir / "READY").exists()
+    assert (bundle_dir / "original-options.txt").read_text() == "ORIGINAL_OPTIONS %command%"
+    window.close()
+
+
+def test_ui_derive_companion_name(tmp_path, qt_app):
+    store = SteamProfileStore(tmp_path / "steam-profile.json")
+    window = MainWindow(store=store)
+
+    assert window.deriveCompanionName("/usr/bin/tinypedal") == "tinypedal"
+    assert window.deriveCompanionName("/home/user/Applications/SimHub.AppImage") == "SimHub"
+    assert window.deriveCompanionName("flatpak run com.obsproject.Studio") == "Studio"
+    assert window.deriveCompanionName("/opt/crewchief/CrewChiefV4.exe") == "CrewChiefV4"
+    assert window.deriveCompanionName("") == ""
+    window.close()
+
+
+def test_ui_merged_companions_controls_and_reordering(tmp_path, qt_app):
+    store = SteamProfileStore(tmp_path / "steam-profile.json")
+    window = MainWindow(store=store)
+
+    # Add pre-launch companion
+    window.addCompanion("before", {
+        "name": "TinyPedal",
+        "command_executable": "/usr/bin/tinypedal",
+        "command_args": ["--port", "8080"],
+    })
+    # Add post-launch companion
+    window.addCompanion("after", {
+        "name": "SimHub",
+        "command_executable": "/usr/bin/simhub",
+        "command_args": [],
+    })
+
+    comps = window.currentProfileCompanions
+    assert len(comps) == 2
+    assert comps[0]["name"] == "TinyPedal"
+    assert comps[0]["stage"] == "before"
+    assert comps[1]["name"] == "SimHub"
+    assert comps[1]["stage"] == "after"
+
+    # Toggle stage of TinyPedal to "after"
+    window.toggleCompanionStage("before", 0)
+    comps = window.currentProfileCompanions
+    assert len(comps) == 2
+    assert comps[0]["name"] == "SimHub"
+    assert comps[0]["stage"] == "after"
+    assert comps[1]["name"] == "TinyPedal"
+    assert comps[1]["stage"] == "after"
+
+    # Update companion and switch stage back to "before"
+    window.updateCompanion("after", 1, "before", {
+        "name": "TinyPedal (Pre)",
+        "command_executable": "/usr/bin/tinypedal",
+        "command_args": ["--tray"],
+    })
+    comps = window.currentProfileCompanions
+    assert len(comps) == 2
+    assert comps[0]["name"] == "TinyPedal (Pre)"
+    assert comps[0]["stage"] == "before"
+    assert comps[1]["name"] == "SimHub"
+    assert comps[1]["stage"] == "after"
+
+    # Reorder in unified list: move SimHub up from after into before
+    window.moveCompanionInUnifiedList(1, -1)
+    comps = window.currentProfileCompanions
+    assert len(comps) == 2
+    assert comps[0]["name"] == "TinyPedal (Pre)"
+    assert comps[0]["stage"] == "before"
+    assert comps[1]["name"] == "SimHub"
+    assert comps[1]["stage"] == "before"
+
+    # Remove companion
+    window.removeCompanion("before", 0)
+    assert len(window.currentProfileCompanions) == 1
+    window.close()
+
+
+def test_ui_wrapper_reordering(tmp_path, qt_app):
+    store = SteamProfileStore(tmp_path / "steam-profile.json")
+    window = MainWindow(store=store)
+
+    window.addWrapper({"executable": "/usr/bin/bwrap", "args": ["--dev-bind", "/", "/"]})
+    window.addWrapper({"executable": "/opt/irffb-proton", "args": ["--mode", "wheel"]})
+
+    assert len(window.currentProfileWrappers) == 2
+    assert window.currentProfileWrappers[0]["executable"] == "/usr/bin/bwrap"
+    assert window.currentProfileWrappers[1]["executable"] == "/opt/irffb-proton"
+
+    # Reorder wrappers: move bwrap down
+    window.moveWrapperStep(0, 1)
+    assert window.currentProfileWrappers[0]["executable"] == "/opt/irffb-proton"
+    assert window.currentProfileWrappers[1]["executable"] == "/usr/bin/bwrap"
+
+    # Move bwrap back up
+    window.moveWrapperStep(1, -1)
+    assert window.currentProfileWrappers[0]["executable"] == "/usr/bin/bwrap"
+    assert window.currentProfileWrappers[1]["executable"] == "/opt/irffb-proton"
+    window.close()
+
+
+def test_ui_recommended_env_presets(tmp_path, qt_app):
+    store = SteamProfileStore(tmp_path / "steam-profile.json")
+    window = MainWindow(store=store)
+
+    recommended = window.recommendedEnvVars
+    assert len(recommended) >= 5
+    radv = [r for r in recommended if r["key"] == "RADV_PERFMODE"][0]
+    assert radv["value"] == "high"
+
+    # Apply preset
+    window.applyEnvPreset(radv["key"], radv["value"])
+    assert any(e["key"] == "RADV_PERFMODE" and e["value"] == "high" for e in window.currentProfileEnv)
+    window.close()
+
+
+def test_ui_create_profile_from_wizard(tmp_path, qt_app):
+    repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles",
+                                  legacy_file=tmp_path / "steam-profile.json")
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+
+    wizard_payload = {
+        "name": "Wizard iRacing",
+        "app_id": "266410",
+        "steam_executable": "",
+        "request_timeout": 45.0,
+        "wrappers": [
+            {"executable": "/usr/bin/bwrap", "args": ["--ro-bind", "/etc/hosts", "/etc/hosts"]},
+            {"executable": "/opt/irffb-proton", "args": []},
+        ],
+        "before": [
+            {
+                "name": "TinyPedal",
+                "command_executable": "/usr/bin/tinypedal",
+                "command_args": ["--tray"],
+                "readiness_kind": "delay",
+                "readiness_value": 1.0,
+                "readiness_timeout": 10.0,
+                "required": True,
+                "stop_on_end": True,
+            }
+        ],
+        "after": [
+            {
+                "name": "SimHub",
+                "command_executable": "/usr/bin/simhub",
+                "command_args": [],
+                "readiness_kind": "started",
+                "readiness_timeout": 20.0,
+                "required": False,
+                "stop_on_end": True,
+            }
+        ],
+        "environment": [
+            {"key": "RADV_PERFMODE", "value": "high", "is_unset": False},
+            {"key": "LD_PRELOAD", "value": "", "is_unset": False},
+            {"key": "REMOVED_VAR", "value": "", "is_unset": True},
+        ],
+    }
+
+    pid = window.createProfileFromWizard(wizard_payload)
+    assert pid is not None
+    assert window.currentProfileName == "Wizard iRacing"
+    assert window.currentProfileAppId == "266410"
+    assert window.currentProfileTimeout == 45.0
+
+    # Wrappers check
+    assert len(window.currentProfileWrappers) == 2
+    assert window.currentProfileWrappers[0]["executable"] == "/usr/bin/bwrap"
+
+    # Companions check
+    comps = window.currentProfileCompanions
+    assert len(comps) == 2
+    assert comps[0]["name"] == "TinyPedal"
+    assert comps[0]["stage"] == "before"
+    assert comps[1]["name"] == "SimHub"
+    assert comps[1]["stage"] == "after"
+
+    # Environment check: LD_PRELOAD is empty string, REMOVED_VAR is None (unset)
+    env = window.profile_from_fields().environment
+    assert env.get("RADV_PERFMODE") == "high"
+    assert env.get("LD_PRELOAD") == ""
+    assert env.get("REMOVED_VAR") is None
+
+    # Verify repository saved it
+    saved_profile = repo.load_profile(pid)
+    assert saved_profile.name == "Wizard iRacing"
+    assert saved_profile.app_id == "266410"
+    assert len(saved_profile.before) == 1
+    assert len(saved_profile.after) == 1
+    assert len(saved_profile.wrappers) == 2
+    window.close()
