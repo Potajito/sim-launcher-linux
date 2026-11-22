@@ -328,6 +328,7 @@ class MainWindow(QMainWindow):
         return [
             {"key": "RADV_PERFMODE", "value": "high", "desc": "AMD Radeon Vulkan performance mode (prevents GPU downclocking)"},
             {"key": "DXVK_ASYNC", "value": "1", "desc": "Enable DXVK asynchronous pipeline compilation (reduces stutter)"},
+            {"key": "PROTON_ENABLE_WAYLAND", "value": "1", "desc": "Run game on native Wayland instead of XWayland (Wine/Proton Wayland driver)"},
             {"key": "PROTON_LOG", "value": "1", "desc": "Write Proton runtime debug log to ~/steam-<appid>.log"},
             {"key": "WINEDEBUG", "value": "+timestamp,fixme-all", "desc": "Clean Wine log timestamps without fixme spam"},
             {"key": "LD_PRELOAD", "value": "", "desc": "Clear host LD_PRELOAD to avoid Proton library conflicts"},

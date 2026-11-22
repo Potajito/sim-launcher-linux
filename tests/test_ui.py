@@ -298,9 +298,14 @@ def test_ui_recommended_env_presets(tmp_path, qt_app):
     radv = [r for r in recommended if r["key"] == "RADV_PERFMODE"][0]
     assert radv["value"] == "high"
 
+    wayland = [r for r in recommended if r["key"] == "PROTON_ENABLE_WAYLAND"][0]
+    assert wayland["value"] == "1"
+
     # Apply preset
     window.applyEnvPreset(radv["key"], radv["value"])
     assert any(e["key"] == "RADV_PERFMODE" and e["value"] == "high" for e in window.currentProfileEnv)
+    window.applyEnvPreset(wayland["key"], wayland["value"])
+    assert any(e["key"] == "PROTON_ENABLE_WAYLAND" and e["value"] == "1" for e in window.currentProfileEnv)
     window.close()
 
 

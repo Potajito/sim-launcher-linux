@@ -382,23 +382,25 @@ Item {
                     // 2. Merged Companions Tab (Pre & Post-launch in unified order)
                     ColumnLayout {
                         spacing: 8
+
+                        Text {
+                            text: "Companion Applications (ordered by execution):"
+                            color: "#cbd5e1"
+                            font.bold: true
+                            font.pixelSize: 14
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                        }
+
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: 10
-                            Text {
-                                text: "Companion Applications (ordered by execution):"
-                                color: "#94a3b8"
-                                font.pixelSize: 14
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                            }
                             SimButton {
                                 text: "+ Add Companion"
                                 variant: "primary"
-                                Layout.preferredWidth: 140
-                                Layout.minimumWidth: 130
+                                implicitHeight: 34
                                 onClicked: companionDialog.openForAdd("before")
                             }
+                            Item { Layout.fillWidth: true }
                         }
 
                         ListView {
@@ -569,23 +571,24 @@ Item {
                             }
                         }
 
+                        Text {
+                            text: "Configured Wrappers:"
+                            color: "#cbd5e1"
+                            font.bold: true
+                            font.pixelSize: 14
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                        }
+
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: 10
-                            Text {
-                                text: "Configured Wrappers:"
-                                color: "#94a3b8"
-                                font.pixelSize: 14
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                            }
                             SimButton {
                                 text: "+ Add Wrapper"
                                 variant: "primary"
-                                Layout.preferredWidth: 125
-                                Layout.minimumWidth: 115
+                                implicitHeight: 34
                                 onClicked: wrapperDialog.openForAdd()
                             }
+                            Item { Layout.fillWidth: true }
                         }
 
                         ListView {
@@ -715,23 +718,24 @@ Item {
                             }
                         }
 
+                        Text {
+                            text: "Configured Environment Variables:"
+                            color: "#cbd5e1"
+                            font.bold: true
+                            font.pixelSize: 14
+                            Layout.fillWidth: true
+                            wrapMode: Text.WordWrap
+                        }
+
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: 10
-                            Text {
-                                text: "Configured Environment Variables:"
-                                color: "#94a3b8"
-                                font.pixelSize: 14
-                                Layout.fillWidth: true
-                                elide: Text.ElideRight
-                            }
                             SimButton {
                                 text: "+ Add Variable"
                                 variant: "primary"
-                                Layout.preferredWidth: 125
-                                Layout.minimumWidth: 115
+                                implicitHeight: 34
                                 onClicked: if (root.ctrl) root.ctrl.addEnvVar("NEW_VAR", "")
                             }
+                            Item { Layout.fillWidth: true }
                         }
 
                         ListView {

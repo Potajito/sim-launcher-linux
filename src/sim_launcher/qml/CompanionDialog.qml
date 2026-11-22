@@ -4,16 +4,15 @@ import QtQuick.Layouts
 
 Dialog {
     id: root
-    title: isEdit ? "Edit Companion Application" : "Add Companion Application"
     modal: true
-    standardButtons: Dialog.Ok | Dialog.Cancel
-    width: 600
-    height: 600
+    width: 620
+    height: 560
     anchors.centerIn: parent
+    padding: 16
 
     background: Rectangle {
         color: "#181a24"
-        border.color: "#2e3346"
+        border.color: "#282d40"
         border.width: 1
         radius: 8
     }
@@ -78,8 +77,63 @@ Dialog {
         open()
     }
 
+    header: Rectangle {
+        width: root.width
+        height: 56
+        color: "#141722"
+        border.color: "#282d40"
+        border.width: 1
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+
+            Text {
+                text: root.isEdit ? "Edit Companion Application" : "Add Companion Application"
+                color: "#00b4d8"
+                font.bold: true
+                font.pixelSize: 18
+                Layout.fillWidth: true
+            }
+        }
+    }
+
+    footer: Rectangle {
+        width: root.width
+        height: 56
+        color: "#141722"
+        border.color: "#282d40"
+        border.width: 1
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 16
+            anchors.rightMargin: 16
+            spacing: 12
+
+            SimButton {
+                text: "Cancel"
+                variant: "secondary"
+                implicitHeight: 36
+                onClicked: root.reject()
+            }
+
+            Item { Layout.fillWidth: true }
+
+            SimButton {
+                text: root.isEdit ? "Save Changes" : "Add Companion"
+                variant: "primary"
+                implicitHeight: 36
+                onClicked: root.accept()
+            }
+        }
+    }
+
     contentItem: ScrollView {
         clip: true
+        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
         ColumnLayout {
             width: root.availableWidth
             spacing: 12
@@ -88,16 +142,18 @@ Dialog {
                 text: "Companion Application Details"
                 color: "#00b4d8"
                 font.bold: true
-                font.pixelSize: 16
+                font.pixelSize: 15
             }
 
             // Launch Stage (Pre-launch vs Post-launch)
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Launch Stage:"; color: "#cbd5e1"; Layout.preferredWidth: 110 }
+                spacing: 10
+                Text { text: "Launch Stage:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 120 }
                 SimComboBox {
                     id: stageCombo
                     Layout.fillWidth: true
+                    implicitHeight: 36
                     textRole: "text"
                     valueRole: "value"
                     model: [
@@ -110,13 +166,26 @@ Dialog {
             // Binary / Executable / Flatpak / AppImage
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Binary / App:"; color: "#cbd5e1"; Layout.preferredWidth: 110 }
+                spacing: 10
+                Text { text: "Binary / App:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 120 }
                 TextField {
                     id: exeField
                     placeholderText: "Binary, AppImage, or Flatpak command"
+                    placeholderTextColor: "#64748b"
                     Layout.fillWidth: true
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    verticalAlignment: Text.AlignVCenter
+                    selectByMouse: true
                     color: "#f8fafc"
-                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                    background: Rectangle {
+                        color: "#212433"
+                        border.color: exeField.activeFocus ? "#00b4d8" : "#373e54"
+                        border.width: 1
+                        radius: 4
+                    }
                     onTextEdited: {
                         if (typeof controller !== "undefined" && controller) {
                             if (nameField.text === "" || nameField.text === root.lastAutoName) {
@@ -130,6 +199,7 @@ Dialog {
                 SimButton {
                     text: "Browse…"
                     variant: "secondary"
+                    implicitHeight: 36
                     onClicked: {
                         if (typeof controller !== "undefined" && controller) {
                             var p = controller.browseFile("Select Application Executable or AppImage", "All Files (*);;AppImage (*.AppImage *.appimage);;Executables (*)")
@@ -149,43 +219,83 @@ Dialog {
             // Auto-generated name (can be changed)
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Name:"; color: "#cbd5e1"; Layout.preferredWidth: 110 }
+                spacing: 10
+                Text { text: "Name:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 120 }
                 TextField {
                     id: nameField
                     placeholderText: "Auto-derived from binary, or custom name"
+                    placeholderTextColor: "#64748b"
                     Layout.fillWidth: true
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    verticalAlignment: Text.AlignVCenter
+                    selectByMouse: true
                     color: "#f8fafc"
-                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                    background: Rectangle {
+                        color: "#212433"
+                        border.color: nameField.activeFocus ? "#00b4d8" : "#373e54"
+                        border.width: 1
+                        radius: 4
+                    }
                 }
             }
 
             // Arguments
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Arguments:"; color: "#cbd5e1"; Layout.preferredWidth: 110 }
+                spacing: 10
+                Text { text: "Arguments:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 120 }
                 TextField {
                     id: argsField
                     placeholderText: "Arguments separated by spaces (e.g. --tray --port 8080)"
+                    placeholderTextColor: "#64748b"
                     Layout.fillWidth: true
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    verticalAlignment: Text.AlignVCenter
+                    selectByMouse: true
                     color: "#f8fafc"
-                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                    background: Rectangle {
+                        color: "#212433"
+                        border.color: argsField.activeFocus ? "#00b4d8" : "#373e54"
+                        border.width: 1
+                        radius: 4
+                    }
                 }
             }
 
             // Working directory (optional)
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Working dir:"; color: "#cbd5e1"; Layout.preferredWidth: 110 }
+                spacing: 10
+                Text { text: "Working dir:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 120 }
                 TextField {
                     id: cwdField
                     placeholderText: "Optional working directory"
+                    placeholderTextColor: "#64748b"
                     Layout.fillWidth: true
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    verticalAlignment: Text.AlignVCenter
+                    selectByMouse: true
                     color: "#f8fafc"
-                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                    background: Rectangle {
+                        color: "#212433"
+                        border.color: cwdField.activeFocus ? "#00b4d8" : "#373e54"
+                        border.width: 1
+                        radius: 4
+                    }
                 }
                 SimButton {
                     text: "Browse…"
                     variant: "secondary"
+                    implicitHeight: 36
                     onClicked: {
                         if (typeof controller !== "undefined" && controller) {
                             var p = controller.browseDirectory("Select Working Directory")
@@ -195,21 +305,29 @@ Dialog {
                 }
             }
 
-            Rectangle { Layout.fillWidth: true; height: 1; color: "#2e3346" }
+            Rectangle {
+                Layout.fillWidth: true
+                height: 1
+                color: "#282d40"
+                Layout.topMargin: 4
+                Layout.bottomMargin: 4
+            }
 
             Text {
                 text: "Readiness & Lifecycle"
                 color: "#00b4d8"
                 font.bold: true
-                font.pixelSize: 16
+                font.pixelSize: 15
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Readiness:"; color: "#cbd5e1"; Layout.preferredWidth: 110 }
+                spacing: 10
+                Text { text: "Readiness:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 120 }
                 SimComboBox {
                     id: readinessCombo
                     Layout.fillWidth: true
+                    implicitHeight: 36
                     textRole: "text"
                     valueRole: "value"
                     model: [
@@ -222,56 +340,115 @@ Dialog {
 
             RowLayout {
                 Layout.fillWidth: true
+                spacing: 10
                 visible: readinessCombo.currentValue !== "started"
                 Text {
                     text: readinessCombo.currentValue === "delay" ? "Delay (sec):" : "Path / Device:"
                     color: "#cbd5e1"
-                    Layout.preferredWidth: 110
+                    font.pixelSize: 14
+                    Layout.preferredWidth: 120
                 }
                 TextField {
                     id: readinessValueField
                     placeholderText: readinessCombo.currentValue === "delay" ? "e.g. 2.5" : "e.g. /dev/input/irffb"
+                    placeholderTextColor: "#64748b"
                     Layout.fillWidth: true
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    verticalAlignment: Text.AlignVCenter
+                    selectByMouse: true
                     color: "#f8fafc"
-                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                    background: Rectangle {
+                        color: "#212433"
+                        border.color: readinessValueField.activeFocus ? "#00b4d8" : "#373e54"
+                        border.width: 1
+                        radius: 4
+                    }
                 }
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Timeout (sec):"; color: "#cbd5e1"; Layout.preferredWidth: 110 }
+                spacing: 10
+                Text { text: "Timeout (sec):"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 120 }
                 TextField {
                     id: timeoutField
                     text: "30"
-                    Layout.preferredWidth: 100
+                    placeholderTextColor: "#64748b"
+                    Layout.preferredWidth: 120
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    verticalAlignment: Text.AlignVCenter
+                    selectByMouse: true
                     color: "#f8fafc"
-                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                    background: Rectangle {
+                        color: "#212433"
+                        border.color: timeoutField.activeFocus ? "#00b4d8" : "#373e54"
+                        border.width: 1
+                        radius: 4
+                    }
                 }
             }
 
             RowLayout {
                 Layout.fillWidth: true
-                Text { text: "Presence marker:"; color: "#cbd5e1"; Layout.preferredWidth: 110 }
+                spacing: 10
+                Text { text: "Presence marker:"; color: "#cbd5e1"; font.pixelSize: 14; Layout.preferredWidth: 120 }
                 TextField {
                     id: existingPathField
                     placeholderText: "Optional path: if exists, skip step and do not own"
+                    placeholderTextColor: "#64748b"
                     Layout.fillWidth: true
+                    implicitHeight: 36
+                    font.pixelSize: 14
+                    leftPadding: 12
+                    rightPadding: 12
+                    verticalAlignment: Text.AlignVCenter
+                    selectByMouse: true
                     color: "#f8fafc"
-                    background: Rectangle { color: "#212433"; border.color: "#373e54"; radius: 4 }
+                    background: Rectangle {
+                        color: "#212433"
+                        border.color: existingPathField.activeFocus ? "#00b4d8" : "#373e54"
+                        border.width: 1
+                        radius: 4
+                    }
                 }
             }
 
-            RowLayout {
-                spacing: 24
+            ColumnLayout {
+                spacing: 8
+                Layout.topMargin: 4
+
                 CheckBox {
                     id: reqCheck
                     text: "Required step (abort launch if fails)"
                     checked: true
+                    font.pixelSize: 14
+                    contentItem: Text {
+                        text: reqCheck.text
+                        font: reqCheck.font
+                        color: "#cbd5e1"
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: reqCheck.indicator.width + 8
+                    }
                 }
+
                 CheckBox {
                     id: stopCheck
                     text: "Stop application on session end"
                     checked: true
+                    font.pixelSize: 14
+                    contentItem: Text {
+                        text: stopCheck.text
+                        font: stopCheck.font
+                        color: "#cbd5e1"
+                        verticalAlignment: Text.AlignVCenter
+                        leftPadding: stopCheck.indicator.width + 8
+                    }
                 }
             }
         }
