@@ -31,6 +31,8 @@ Rectangle {
                 RowLayout {
                     id: brandLayout
                     spacing: 8
+                    Layout.alignment: Qt.AlignVCenter
+
                     Image {
                         source: "sim-launcher.svg"
                         Layout.preferredWidth: 28
@@ -38,17 +40,37 @@ Rectangle {
                         sourceSize.width: 28
                         sourceSize.height: 28
                         fillMode: Image.PreserveAspectFit
+                        Layout.alignment: Qt.AlignVCenter
                     }
-                    Text {
-                        text: "SIM LAUNCHER"
-                        color: "#f8fafc"
-                        font.bold: true
-                        font.pixelSize: 16
-                        font.letterSpacing: 1.0
+
+                    ColumnLayout {
+                        spacing: 0
+                        Layout.alignment: Qt.AlignVCenter
+
+                        Text {
+                            id: appTitleText
+                            text: "SIM LAUNCHER"
+                            color: "#f8fafc"
+                            font.bold: true
+                            font.pixelSize: 15
+                            font.letterSpacing: 1.0
+                            verticalAlignment: Text.AlignVCenter
+                        }
+
+                        Text {
+                            id: versionText
+                            objectName: "versionText"
+                            property string versionNumber: (root.ctrl && root.ctrl.appVersion) ? root.ctrl.appVersion.replace(/^v/, "") : "0.1"
+                            text: "v" + versionNumber
+                            color: "#94a3b8"
+                            font.pixelSize: 11
+                            font.bold: false
+                            verticalAlignment: Text.AlignVCenter
+                        }
                     }
                 }
 
-                Rectangle { width: 1; height: 22; color: "#2d3348" }
+                Rectangle { width: 1; height: 24; color: "#2d3348"; Layout.alignment: Qt.AlignVCenter }
 
                 // Quick Profile Selector & Wizard Trigger
                 RowLayout {

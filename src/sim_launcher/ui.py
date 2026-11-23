@@ -25,8 +25,10 @@ from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtQuickWidgets import QQuickWidget
 from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout,
-                               QLabel, QLineEdit, QMainWindow, QMessageBox,
+                               QLabel, QLineEdit, QMainWindow,
                                QPushButton, QPlainTextEdit, QVBoxLayout)
+
+from . import __version__
 
 from .desktop_entry import discover_desktop_entries, parse_desktop_entry
 from .preflight import PreflightReport, run_preflight
@@ -281,6 +283,9 @@ class MainWindow(QMainWindow):
         self._socket_path = str(default_socket_path())
 
         # Compatibility helper widgets (for existing tests and headless headless queries)
+        self.version = __version__
+        self.version_tag = f"v{__version__}" if not __version__.startswith("v") else __version__
+        self.version_label = QLabel(self.version_tag)
         self.status = QLabel()
         self.name = QLineEdit()
         self.app_id = QLineEdit()
@@ -485,6 +490,18 @@ class MainWindow(QMainWindow):
         self.statusMessageChanged.emit(msg)
 
     # --- QtQuick Properties ---
+
+    @Property(str, constant=True)
+    def appVersion(self) -> str:
+        return __version__
+
+    @Property(str, constant=True)
+    def appVersionTag(self) -> str:
+        return f"v{__version__}" if not __version__.startswith("v") else __version__
+
+    @property
+    def app_version(self) -> str:
+        return __version__
 
     @Property("QVariantList", notify=profilesListChanged)
     def profilesList(self) -> list[dict[str, Any]]:
@@ -1507,7 +1524,7 @@ class MainWindow(QMainWindow):
                     event.ignore()
                     return
             self._runner.end_session()
-            self._runner.wait_until_finished(timeout=2.0)
+            self._runner.wait_until_finished(timeout=10.0)
 
         if self._confirm_discard():
             event.accept()

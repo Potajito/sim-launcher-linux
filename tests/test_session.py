@@ -1,8 +1,9 @@
 import asyncio
 import json
 import os
-import signal
 from pathlib import Path
+import signal
+import subprocess
 import sys
 
 from sim_launcher.profile import Command, Profile, Readiness, Step, Wrapper
@@ -155,3 +156,108 @@ def test_simulator_exit_interrupts_after_startup(tmp_path):
     assert asyncio.run(session.run()) == "failed"
     assert any("exited during startup" in message for message in session.diagnostics)
     assert all(process.returncode is not None for process, _ in session._owned)
+
+
+def test_process_group_cleanup_when_wrapper_exits_early(tmp_path):
+    child_pidfile = tmp_path / "child_pid"
+    ready_marker = tmp_path / "ready"
+    wrapper_script = (
+        "import os, sys, subprocess, time\n"
+        "p = subprocess.Popen([sys.executable, '-c', "
+        "'import os, sys, time; open(sys.argv[1], \"w\").write(str(os.getpid())); time.sleep(60)', "
+        "sys.argv[1]])\n"
+        "with open(sys.argv[2], 'w') as f: f.write('ready')\n"
+        "# Wrapper exits immediately while child continues in same process group\n"
+        "sys.exit(0)\n"
+    )
+    cmd = command(wrapper_script, child_pidfile, ready_marker)
+    step = Step("wrapper_app", cmd, readiness=Readiness("path", str(ready_marker), 2.0), stop_on_end=True)
+    sim = command("import time; time.sleep(0.2)")
+    session = Session(Profile("test", sim, before=(step,)), terminate_timeout=0.5)
+    assert asyncio.run(session.run()) == "finished"
+    assert session.results[0].state == "ready"
+
+    # Wrapper process itself exited with code 0 before simulator ended
+    wrapper_process = session._owned[0][0]
+    assert wrapper_process.returncode == 0
+
+    # Lingering child in process group MUST have been cleaned up by _cleanup
+    child_pid = int(child_pidfile.read_text())
+    try:
+        os.kill(child_pid, 0)
+    except ProcessLookupError:
+        pass
+    else:
+        os.kill(child_pid, signal.SIGKILL)
+        raise AssertionError(f"Child process {child_pid} survived wrapper exit cleanup")
+
+
+def test_detect_wineprefix_from_lsu_wrapper(tmp_path):
+    from sim_launcher.session import _detect_wineprefix
+
+    lsu_dir = tmp_path / "linux-simracing-utils"
+    bin_dir = lsu_dir / "bin"
+    pfx_drive_c = lsu_dir / "pfx" / "drive_c"
+    bin_dir.mkdir(parents=True)
+    pfx_drive_c.mkdir(parents=True)
+    wrapper = bin_dir / "lsu-launch-wrapper"
+    wrapper.touch()
+
+    # When cwd is None and env is empty, should detect wineprefix from wrapper path
+    detected = _detect_wineprefix(os.getpid(), None, {}, executable=str(wrapper))
+    assert detected == str(lsu_dir / "pfx")
+
+
+def test_stop_wineprefix_cleans_wineserver_and_pidfile(tmp_path):
+    from sim_launcher.session import _stop_wineprefix
+
+    pfx_dir = tmp_path / "pfx"
+    bin_dir = tmp_path / "bin"
+    pfx_dir.mkdir(parents=True)
+    bin_dir.mkdir(parents=True)
+
+    # Spawn a dummy process to act as winehub and record PID in winehub.pid
+    sub = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    winehub_pidfile = pfx_dir / "winehub.pid"
+    winehub_pidfile.write_text(str(sub.pid))
+
+    # Create dummy wineserver executable that writes invocation args
+    wineserver_log = tmp_path / "wineserver.log"
+    fake_wineserver = bin_dir / "wineserver"
+    fake_wineserver.write_text(f"""#!/usr/bin/env bash
+echo "$@" >> "{wineserver_log}"
+""")
+    fake_wineserver.chmod(0o755)
+
+    _stop_wineprefix(str(pfx_dir), executable=str(bin_dir / "fake_wrapper"), force=False)
+
+    # Verify fake wineserver was called with -k and -w
+    assert wineserver_log.exists()
+    log_content = wineserver_log.read_text()
+    assert "-k" in log_content
+    assert "-w" in log_content
+
+    # Verify winehub.pid process was terminated and file removed
+    assert not winehub_pidfile.exists()
+    try:
+        sub.wait(timeout=1.0)
+    except subprocess.TimeoutExpired:
+        sub.kill()
+        raise AssertionError("Winehub process survived _stop_wineprefix")
+
+
+def test_find_pids_for_wineprefix_matching(tmp_path):
+    from sim_launcher.session import _find_pids_for_wineprefix
+
+    pfx_dir = tmp_path / "test_pfx"
+    pfx_dir.mkdir()
+
+    env = os.environ.copy()
+    env["WINEPREFIX"] = str(pfx_dir)
+    proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"], env=env)
+    try:
+        found = _find_pids_for_wineprefix(str(pfx_dir))
+        assert proc.pid in found
+    finally:
+        proc.kill()
+        proc.wait()

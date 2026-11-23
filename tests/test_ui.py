@@ -5,6 +5,7 @@ from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication
 import pytest
 
@@ -616,5 +617,54 @@ def test_ui_clean_up_on_exit_property_and_save(tmp_path, qt_app):
     assert repo.load_profile(window.currentProfileId).clean_up_on_exit is True
 
     window.close()
+
+
+def test_ui_header_version_display(tmp_path, qt_app):
+    repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles")
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+
+    # Core window properties
+    assert window.appVersion == "0.1"
+    assert window.appVersionTag == "v0.1"
+    assert window.version == "0.1"
+    assert window.version_tag == "v0.1"
+    assert window.version_label.text() == "v0.1"
+    assert not window.widget.errors()
+
+    # QML header brand layout inspection
+    root = window.widget.rootObject()
+    version_item = root.findChild(QObject, "versionText")
+    assert version_item is not None
+    assert version_item.property("text") == "v0.1"
+    assert version_item.property("versionNumber") == "0.1"
+
+    window.close()
+
+
+def test_ui_header_version_environment_override(monkeypatch, tmp_path, qt_app):
+    monkeypatch.setenv("SIM_LAUNCHER_VERSION", "0.9")
+    import importlib
+    import sim_launcher
+    import sim_launcher.ui
+    importlib.reload(sim_launcher)
+    importlib.reload(sim_launcher.ui)
+
+    repo = sim_launcher.profile_repo.SteamProfileRepository(profiles_dir=tmp_path / "profiles")
+    window = sim_launcher.ui.MainWindow(store=repo.legacy_store, repo=repo)
+
+    try:
+        assert window.appVersion == "0.9"
+        assert window.appVersionTag == "v0.9"
+        root = window.widget.rootObject()
+        version_item = root.findChild(QObject, "versionText")
+        assert version_item is not None
+        assert version_item.property("text") == "v0.9"
+        assert version_item.property("versionNumber") == "0.9"
+    finally:
+        window.close()
+        monkeypatch.delenv("SIM_LAUNCHER_VERSION", raising=False)
+        importlib.reload(sim_launcher)
+        importlib.reload(sim_launcher.ui)
+
 
 
