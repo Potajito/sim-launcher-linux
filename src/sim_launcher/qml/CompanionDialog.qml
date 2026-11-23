@@ -21,6 +21,15 @@ Dialog {
     property int editIndex: -1
     property string targetList: "before" // "before" or "after"
     property string lastAutoName: ""
+    property var ctrl: null
+
+    function formatArgs(argList) {
+        if (!argList || argList.length === 0) return ""
+        if (root.ctrl && root.ctrl.joinArguments) {
+            return root.ctrl.joinArguments(argList)
+        }
+        return argList.join(" ")
+    }
 
     property alias stepName: nameField.text
     property alias executable: exeField.text
@@ -53,6 +62,17 @@ Dialog {
         open()
     }
 
+    function openForAddWithApp(target, app) {
+        openForAdd(target)
+        if (app) {
+            nameField.text = app.name || ""
+            lastAutoName = app.name || ""
+            exeField.text = app.executable || app.desktop_path || ""
+            argsField.text = formatArgs(app.args)
+            cwdField.text = app.cwd || ""
+        }
+    }
+
     function openForEdit(target, index, data) {
         isEdit = true
         editIndex = index
@@ -61,7 +81,7 @@ Dialog {
         lastAutoName = ""
         nameField.text = (data && data.name) || ""
         exeField.text = (data && data.command_executable) || ""
-        argsField.text = ((data && data.command_args) || []).join(" ")
+        argsField.text = formatArgs(data && data.command_args)
         cwdField.text = (data && data.command_cwd) || ""
 
         var kind = (data && data.readiness_kind) || "started"
@@ -208,7 +228,7 @@ Dialog {
                     implicitHeight: 36
                     onClicked: {
                         if (typeof controller !== "undefined" && controller) {
-                            var p = controller.browseFile("Select Application Executable, AppImage, or .desktop file", "Desktop Applications (*.desktop);;All Files (*);;AppImage (*.AppImage *.appimage);;Executables (*)")
+                            var p = controller.browseFile("Select Application Executable, AppImage, or .desktop file", "All Files (*)")
                             if (p) {
                                 if (p.endsWith(".desktop")) {
                                     var parsed = controller.parseDesktopFile(p)
@@ -219,13 +239,17 @@ Dialog {
                                             root.lastAutoName = parsed.name
                                         }
                                         if (parsed.args && parsed.args.length > 0 && argsField.text === "") {
-                                            argsField.text = parsed.args.join(" ")
+                                            argsField.text = formatArgs(parsed.args)
                                         }
                                         if (parsed.cwd && cwdField.text === "") {
                                             cwdField.text = parsed.cwd
                                         }
                                     } else {
                                         exeField.text = p
+                                        if (parsed && parsed.name && (nameField.text === "" || nameField.text === root.lastAutoName)) {
+                                            nameField.text = parsed.name
+                                            root.lastAutoName = parsed.name
+                                        }
                                     }
                                 } else {
                                     exeField.text = p
@@ -236,6 +260,27 @@ Dialog {
                                     }
                                 }
                             }
+                        }
+                    }
+                }
+
+                SimButton {
+                    text: "Known Apps…"
+                    variant: "secondary"
+                    implicitHeight: 36
+                    onClicked: {
+                        if (typeof knownAppsDialog !== "undefined" && knownAppsDialog) {
+                            knownAppsDialog.openDialog(function(app) {
+                                if (app) {
+                                    nameField.text = app.name || ""
+                                    root.lastAutoName = app.name || ""
+                                    exeField.text = app.executable || app.desktop_path || ""
+                                    argsField.text = formatArgs(app.args)
+                                    if (app.cwd) {
+                                        cwdField.text = app.cwd
+                                    }
+                                }
+                            })
                         }
                     }
                 }

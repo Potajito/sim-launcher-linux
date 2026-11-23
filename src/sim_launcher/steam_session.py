@@ -27,17 +27,18 @@ class SteamSession(Session):
     """
     @classmethod
     def from_profile(cls, profile: SteamProfile, socket_path: str | os.PathLike[str],
-                     *, terminate_timeout: float = 2.0) -> SteamSession:
+                     *, terminate_timeout: float = 2.0, auto_cleanup: bool | None = None) -> SteamSession:
         validate_steam_profile(profile)
+        cleanup = profile.clean_up_on_exit if auto_cleanup is None else auto_cleanup
         return cls(profile.name, profile.app_id, profile.bridge_configuration(), socket_path,
                    before=profile.before, after=profile.after,
                    steam_executable=profile.steam_executable, ttl=profile.request_timeout,
-                   terminate_timeout=terminate_timeout)
+                   terminate_timeout=terminate_timeout, auto_cleanup=cleanup)
 
     def __init__(self, name: str, app_id: str, configuration: dict[str, Any],
                  socket_path: str | os.PathLike[str], *, before: tuple[Step, ...] = (),
                  after: tuple[Step, ...] = (), steam_executable: str = "steam",
-                 ttl: float = 30.0, terminate_timeout: float = 2.0):
+                 ttl: float = 30.0, terminate_timeout: float = 2.0, auto_cleanup: bool = False):
         # Reuse direct-session step validation and ownership-limited cleanup.
         super().__init__(Profile(name, Command("steam"), before=before, after=after),
                          terminate_timeout=terminate_timeout)
@@ -46,6 +47,7 @@ class SteamSession(Session):
         self.socket_path = Path(socket_path)
         self.steam_executable = steam_executable
         self.ttl = ttl
+        self._auto_cleanup = auto_cleanup
         self._launch: SteamLaunch | None = None
         self._manual_end = asyncio.Event()
         self.launch_result = None
@@ -146,7 +148,12 @@ class SteamSession(Session):
                 completed, _ = await asyncio.wait((observer, done, cancelled), return_when=asyncio.FIRST_COMPLETED)
                 if observer in completed:
                     self.lifetime_observation = observer.result()
-                    if not self._manual_end.is_set():
+                    if self.lifetime_observation == "bridge_exited":
+                        if self._auto_cleanup:
+                            self.diagnostics.append("Bridge observation ended; automatically cleaning up owned companion applications")
+                        elif not self._manual_end.is_set():
+                            await self._wait_manual_end("Bridge observation ended; confirm the game has ended before cleanup")
+                    elif not self._manual_end.is_set():
                         await self._wait_manual_end("Bridge observation ended; confirm the game has ended before cleanup")
                 elif not self._manual_end.is_set():
                     outcome = "cancelled"
@@ -182,7 +189,9 @@ class SteamSession(Session):
                     await asyncio.gather(observer, return_exceptions=True)
                 if lifetime is not None:
                     lifetime.close()
-                if self._launch is None or not self._launch.steam_request_issued or self._manual_end.is_set():
+                if (self._launch is None or not self._launch.steam_request_issued or
+                        self._manual_end.is_set() or
+                        (self.lifetime_observation == "bridge_exited" and self._auto_cleanup)):
                     self._state("stopping")
                     await self._cleanup()
                     self._state(outcome)

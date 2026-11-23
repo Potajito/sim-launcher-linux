@@ -95,10 +95,13 @@ def validate_configuration(configuration: Any) -> dict[str, Any]:
     return {"environment": clean_environment, "wrappers": clean_wrappers}
 
 
-def _read_configuration_file(path: str) -> dict[str, Any]:
+def _read_configuration_file(path: str) -> dict[str, Any] | None:
     try:
         with open(path, "rb") as stream:
             raw = stream.read(MESSAGE_LIMIT + 1)
+    except FileNotFoundError:
+        print(f"sim-launcher-bridge: note: fallback configuration not found ({path}); continuing", file=sys.stderr)
+        return None
     except OSError as error:
         raise ValueError("could not read fallback configuration") from error
     if len(raw) > MESSAGE_LIMIT:

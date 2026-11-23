@@ -183,3 +183,24 @@ def test_message_reader_rejects_duplicate_keys_and_trailing_data():
         steam_bridge.read_message(Reader(b'{"version":1,"version":1}\n'))
     with pytest.raises(ValueError, match="trailing"):
         steam_bridge.read_message(Reader(b'{"version":1}\nextra'))
+
+
+def test_read_configuration_file_missing_returns_none():
+    assert steam_bridge._read_configuration_file("/nonexistent/fallback.json") is None
+
+
+def test_read_configuration_file_valid(tmp_path):
+    p = tmp_path / "fallback.json"
+    p.write_text('{"environment": {"TEST_VAR": "1"}, "wrappers": [["echo", "hi"]]}\n')
+    conf = steam_bridge._read_configuration_file(str(p))
+    assert conf == {"environment": {"TEST_VAR": "1"}, "wrappers": [["echo", "hi"]]}
+
+
+def test_bridge_main_missing_fallback_runs_launch(monkeypatch):
+    launched = []
+    monkeypatch.setattr(steam_bridge, "launch", lambda cmd, sock, fb: launched.append((cmd, sock, fb)))
+    exit_code = steam_bridge.main(["--socket", "/run/user/1000/fake.sock", "--fallback", "/nonexistent/fallback.json", "--", "echo", "test"])
+    assert exit_code == 0
+    assert len(launched) == 1
+    assert launched[0] == (["echo", "test"], "/run/user/1000/fake.sock", None)
+

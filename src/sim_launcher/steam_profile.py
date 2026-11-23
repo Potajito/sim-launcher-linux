@@ -23,6 +23,7 @@ class SteamProfile:
     after: tuple[Step, ...] = ()
     steam_executable: str = "steam"
     request_timeout: float = 30.0
+    clean_up_on_exit: bool = True
 
     def bridge_configuration(self) -> dict[str, Any]:
         return validate_configuration({"environment": self.environment,
@@ -36,13 +37,15 @@ def validate_steam_profile(profile: SteamProfile) -> None:
         raise ValueError("app ID must contain ASCII digits")
     _string(profile.steam_executable, "steam_executable")
     _positive_number(profile.request_timeout, "request_timeout")
+    if type(profile.clean_up_on_exit) is not bool:
+        raise ValueError("clean_up_on_exit must be boolean")
     validate_profile(Profile(profile.name, Command("steam"), before=profile.before,
                              after=profile.after, wrappers=profile.wrappers))
     profile.bridge_configuration()
 
 
 def _read_steam_profile(value: Any) -> SteamProfile:
-    fields = {"name", "app_id", "environment", "wrappers", "before", "after", "steam_executable", "request_timeout"}
+    fields = {"name", "app_id", "environment", "wrappers", "before", "after", "steam_executable", "request_timeout", "clean_up_on_exit"}
     data = dict(_object(value, fields, {"name", "app_id"}, "Steam profile"))
     # Reuse the version 1 direct profile reader for normalized steps/wrappers.
     common = _read_profile({"name": data["name"], "simulator": {"executable": "steam"},

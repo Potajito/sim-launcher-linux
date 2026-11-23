@@ -20,6 +20,21 @@ Item {
         return "#64748b"
     }
 
+    function stateLabel(state) {
+        if (!state || state === "idle") return "IDLE"
+        if (state === "preflight") return "PREFLIGHT"
+        if (state === "starting") return "STARTING"
+        if (state === "waiting_bridge") return "WAITING FOR BRIDGE"
+        if (state === "acknowledged") return "STARTING SIMULATOR"
+        if (state === "awaiting_end_confirmation") return "SIMULATOR RUNNING"
+        if (state === "uncertain") return "UNCERTAIN"
+        if (state === "stopping") return "STOPPING"
+        if (state === "finished") return "FINISHED"
+        if (state === "cancelled") return "CANCELLED"
+        if (state === "failed") return "FAILED"
+        return state.toUpperCase().replace(/_/g, " ")
+    }
+
     ScrollView {
         anchors.fill: parent
         contentWidth: availableWidth
@@ -113,7 +128,7 @@ Item {
                                 }
                                 Text {
                                     id: stateText
-                                    text: parent.parent.curState.toUpperCase().replace("_", " ")
+                                    text: stateLabel(parent.parent.curState)
                                     color: statusColor(parent.parent.curState)
                                     font.bold: true
                                     font.pixelSize: 14
@@ -141,6 +156,27 @@ Item {
                         }
                     }
 
+                    // Auto-cleanup toggle option
+                    RowLayout {
+                        Layout.fillWidth: true
+                        CheckBox {
+                            id: sessionAutoCleanCheck
+                            text: "Clean up companions when simulator ends"
+                            checked: (root.ctrl && root.ctrl.currentProfileCleanUpOnExit !== undefined) ? root.ctrl.currentProfileCleanUpOnExit : true
+                            font.pixelSize: 13
+                            contentItem: Text {
+                                text: sessionAutoCleanCheck.text
+                                font: sessionAutoCleanCheck.font
+                                color: "#cbd5e1"
+                                verticalAlignment: Text.AlignVCenter
+                                leftPadding: sessionAutoCleanCheck.indicator.width + 6
+                            }
+                            onToggled: {
+                                if (root.ctrl) root.ctrl.updateCleanUpOnExit(checked)
+                            }
+                        }
+                    }
+
                     // Action Buttons Row
                     RowLayout {
                         Layout.fillWidth: true
@@ -150,6 +186,7 @@ Item {
                             id: launchBtn
                             text: "Launch Simulator"
                             variant: "primary"
+                            visible: root.ctrl ? !root.ctrl.sessionActive : true
                             enabled: root.ctrl ? !root.ctrl.sessionActive : false
                             font.pixelSize: 16
                             implicitHeight: 44
@@ -161,10 +198,10 @@ Item {
                             id: cancelBtn
                             text: "Cancel Launch"
                             variant: "danger"
-                            visible: root.ctrl ? (root.ctrl.sessionActive && (root.ctrl.sessionState === "preflight" || root.ctrl.sessionState === "starting")) : false
-                            font.pixelSize: 14
+                            visible: root.ctrl ? (root.ctrl.sessionActive && (root.ctrl.sessionState === "preflight" || root.ctrl.sessionState === "starting" || root.ctrl.sessionState === "waiting_bridge")) : false
+                            font.pixelSize: 15
                             implicitHeight: 44
-                            Layout.preferredWidth: 160
+                            Layout.fillWidth: true
                             onClicked: if (root.ctrl) root.ctrl.cancelSession()
                         }
 
@@ -174,10 +211,21 @@ Item {
                             variant: "primary"
                             customColor: down ? "#047857" : (hovered ? "#10b981" : "#059669")
                             visible: root.ctrl ? (root.ctrl.sessionActive && (root.ctrl.sessionState === "awaiting_end_confirmation" || root.ctrl.sessionState === "uncertain")) : false
+                            font.pixelSize: 15
+                            implicitHeight: 44
+                            Layout.fillWidth: true
+                            onClicked: if (root.ctrl) root.ctrl.endSession()
+                        }
+
+                        SimButton {
+                            id: stoppingBtn
+                            text: "Stopping Companion Applications…"
+                            variant: "secondary"
+                            enabled: false
+                            visible: root.ctrl ? (root.ctrl.sessionActive && root.ctrl.sessionState === "stopping") : false
                             font.pixelSize: 14
                             implicitHeight: 44
-                            Layout.preferredWidth: 200
-                            onClicked: if (root.ctrl) root.ctrl.endSession()
+                            Layout.fillWidth: true
                         }
                     }
                 }
@@ -191,13 +239,15 @@ Item {
                 border.color: "#f59e0b"
                 border.width: 1
                 radius: 8
-                implicitHeight: uncertainLayout.implicitHeight + 24
+                implicitHeight: uncertainLayout.implicitHeight + 28
 
                 ColumnLayout {
                     id: uncertainLayout
-                    anchors.fill: parent
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
                     anchors.margins: 14
-                    spacing: 8
+                    spacing: 12
 
                     RowLayout {
                         spacing: 8
@@ -224,11 +274,26 @@ Item {
 
                     Text {
                         text: "A Steam launch request was issued, but the launcher cannot reliably determine if the game has exited in Steam or Wine.\n" +
-                              "Please check Steam or your game window. When you are finished and the game has closed, click 'End Session & Clean Up' to stop companion applications according to your policy."
+                              "Please check Steam or your game window. When you are finished and the game has closed, click 'End Session & Clean Up' below to stop companion applications according to your policy."
                         color: "#fde68a"
                         font.pixelSize: 14
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Item { Layout.fillWidth: true }
+                        SimButton {
+                            id: bannerEndBtn
+                            text: "End Session & Clean Up"
+                            variant: "primary"
+                            customColor: down ? "#047857" : (hovered ? "#10b981" : "#059669")
+                            font.pixelSize: 14
+                            implicitHeight: 40
+                            Layout.preferredWidth: 220
+                            onClicked: if (root.ctrl) root.ctrl.endSession()
+                        }
                     }
                 }
             }
@@ -278,10 +343,10 @@ Item {
                                         width: 8
                                         height: 8
                                         radius: 4
-                                        color: modelData.status === "success" ? "#10b981" :
+                                        color: (modelData.status === "success" || modelData.status === "ready") ? "#10b981" :
                                                modelData.status === "running" ? "#00b4d8" :
                                                modelData.status === "failed" ? "#ef4444" :
-                                               modelData.status === "skipped" ? "#eab308" : "#64748b"
+                                               (modelData.status === "skipped" || modelData.status === "existing") ? "#eab308" : "#64748b"
                                     }
 
                                     Text {
@@ -301,10 +366,10 @@ Item {
                                             id: statusPill
                                             anchors.centerIn: parent
                                             text: (modelData.status || "").toUpperCase()
-                                            color: modelData.status === "success" ? "#10b981" :
+                                            color: (modelData.status === "success" || modelData.status === "ready") ? "#10b981" :
                                                    modelData.status === "running" ? "#00b4d8" :
                                                    modelData.status === "failed" ? "#ef4444" :
-                                                   modelData.status === "skipped" ? "#eab308" : "#94a3b8"
+                                                   (modelData.status === "skipped" || modelData.status === "existing") ? "#eab308" : "#94a3b8"
                                             font.pixelSize: 12
                                             font.bold: true
                                         }

@@ -416,12 +416,12 @@ Dialog {
                             implicitHeight: 36
                             onClicked: {
                                 if (typeof controller !== "undefined" && controller) {
-                                    var p = controller.browseFile("Select Application Executable, AppImage, or .desktop file", "Desktop Applications (*.desktop);;All Files (*);;AppImage (*.AppImage *.appimage);;Executables (*)")
+                                    var p = controller.browseFile("Select Application Executable, AppImage, or .desktop file", "All Files (*)")
                                     if (p) {
                                         if (p.endsWith(".desktop")) {
                                             var parsed = controller.parseDesktopFile(p)
                                             if (parsed && parsed.executable) {
-                                                wizCompBin.text = parsed.executable + (parsed.args && parsed.args.length ? (" " + parsed.args.join(" ")) : "")
+                                                wizCompBin.text = parsed.executable + (parsed.args && parsed.args.length ? (" " + (controller.joinArguments ? controller.joinArguments(parsed.args) : parsed.args.join(" "))) : "")
                                                 if (parsed.name && (wizCompName.text === "" || wizCompName.text === root.lastAutoCompanionName)) {
                                                     wizCompName.text = parsed.name
                                                     root.lastAutoCompanionName = parsed.name
@@ -438,6 +438,27 @@ Dialog {
                                             }
                                         }
                                     }
+                                }
+                            }
+                        }
+
+                        SimButton {
+                            text: "Known Apps…"
+                            variant: "secondary"
+                            implicitHeight: 36
+                            onClicked: {
+                                if (typeof knownAppsDialog !== "undefined" && knownAppsDialog) {
+                                    knownAppsDialog.openDialog(function(app) {
+                                        if (app) {
+                                            wizCompName.text = app.name || ""
+                                            root.lastAutoCompanionName = app.name || ""
+                                            var cmd = app.executable || ""
+                                            if (app.args && app.args.length > 0) {
+                                                cmd += " " + (controller.joinArguments ? controller.joinArguments(app.args) : app.args.join(" "))
+                                            }
+                                            wizCompBin.text = cmd
+                                        }
+                                    })
                                 }
                             }
                         }
@@ -531,7 +552,7 @@ Dialog {
                                 var bin = wizCompBin.text.trim()
                                 if (!bin) return
                                 var name = wizCompName.text.trim() || (typeof controller !== "undefined" && controller ? controller.deriveCompanionName(bin) : "Companion")
-                                var args = wizCompArgs.text.trim() ? wizCompArgs.text.trim().split(/\s+/) : []
+                                var args = (typeof controller !== "undefined" && controller && controller.splitArguments) ? controller.splitArguments(wizCompArgs.text) : (wizCompArgs.text.trim() ? wizCompArgs.text.trim().split(/\s+/) : [])
                                 var cwd = wizCompCwd.text.trim() || null
                                 var stage = wizCompStage.currentValue || "before"
 
@@ -801,7 +822,7 @@ Dialog {
                             onClicked: {
                                 var exe = wizWrapExe.text.trim()
                                 if (!exe) return
-                                var args = wizWrapArgs.text.trim() ? wizWrapArgs.text.trim().split(/\s+/) : []
+                                var args = (typeof controller !== "undefined" && controller && controller.splitArguments) ? controller.splitArguments(wizWrapArgs.text) : (wizWrapArgs.text.trim() ? wizWrapArgs.text.trim().split(/\s+/) : [])
                                 var arr = root.wizardWrappers.slice()
                                 arr.push({ executable: exe, args: args })
                                 root.wizardWrappers = arr

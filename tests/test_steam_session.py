@@ -55,6 +55,25 @@ def test_bridge_exit_requires_manual_confirmation_before_cleanup(tmp_path, monke
     asyncio.run(exercise())
 
 
+def test_bridge_exit_with_auto_cleanup_cleans_companions_automatically(tmp_path, monkeypatch):
+    steam = fake_steam(tmp_path, monkeypatch)
+    session = SteamSession("test", "1", CONFIG, tmp_path / "s", before=(companion(tmp_path),),
+                           steam_executable=steam, ttl=2, auto_cleanup=True)
+    async def exercise():
+        task = asyncio.create_task(session.run())
+        try:
+            assert await asyncio.wait_for(task, 3) == "finished"
+            assert session.launch_result.state == "acknowledged"
+            assert session.lifetime_observation == "bridge_exited"
+            assert session._owned[0][0].returncode is not None
+            assert session.state == "finished"
+        finally:
+            if not task.done():
+                session.end_session()
+                await task
+    asyncio.run(exercise())
+
+
 def test_cancel_after_steam_handoff_keeps_companion_until_manual_end(tmp_path):
     session = SteamSession("test", "1", CONFIG, tmp_path / "s", before=(companion(tmp_path),), steam_executable="/bin/true", ttl=2)
     async def exercise():

@@ -139,12 +139,13 @@ Rectangle {
     // Modal Dialogs
     CompanionDialog {
         id: companionDialog
+        ctrl: root.ctrl
         onAccepted: {
             if (!root.ctrl) return
             var stepData = {
                 name: stepName,
                 command_executable: executable,
-                command_args: args ? args.trim().split(/\s+/) : [],
+                command_args: (root.ctrl && root.ctrl.splitArguments) ? root.ctrl.splitArguments(args) : (args ? args.trim().split(/\s+/) : []),
                 command_cwd: cwd || null,
                 readiness_kind: readinessKind,
                 readiness_value: readinessKind === "delay" ? (parseFloat(readinessValue) || 0) : (readinessValue || null),
@@ -163,11 +164,12 @@ Rectangle {
 
     WrapperDialog {
         id: wrapperDialog
+        ctrl: root.ctrl
         onAccepted: {
             if (!root.ctrl) return
             var wData = {
                 executable: executable,
-                args: args ? args.trim().split(/\s+/) : []
+                args: (root.ctrl && root.ctrl.splitArguments) ? root.ctrl.splitArguments(args) : (args ? args.trim().split(/\s+/) : [])
             }
             if (isEdit) {
                 root.ctrl.updateWrapper(editIndex, wData)
@@ -197,5 +199,9 @@ Rectangle {
 
     ConfigWizardDialog {
         id: configWizardDialog
+    }
+
+    KnownAppsDialog {
+        id: knownAppsDialog
     }
 }

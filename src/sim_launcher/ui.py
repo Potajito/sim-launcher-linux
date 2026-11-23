@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import asdict
 import json
+import logging
 import os
 from pathlib import Path
 import re
@@ -17,6 +18,8 @@ import subprocess
 import sys
 from typing import Any
 
+logger = logging.getLogger(__name__)
+
 from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQuickControls2 import QQuickStyle
@@ -25,7 +28,7 @@ from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout,
                                QLabel, QLineEdit, QMainWindow, QMessageBox,
                                QPushButton, QPlainTextEdit, QVBoxLayout)
 
-from .desktop_entry import parse_desktop_entry
+from .desktop_entry import discover_desktop_entries, parse_desktop_entry
 from .preflight import PreflightReport, run_preflight
 from .profile import Command, Readiness, Step, Wrapper
 from .profile_repo import SteamProfileRepository
@@ -258,6 +261,7 @@ class MainWindow(QMainWindow):
         self._profiles: list[dict[str, Any]] = []
         self._current_profile_id = "default"
         self._current_profile = SteamProfile("", "")
+        self._clean_up_on_exit = True
         self._steam_games: list[SteamGame] = []
 
         # Session runner
@@ -381,6 +385,7 @@ class MainWindow(QMainWindow):
         self._loading = True
         try:
             self._current_profile = profile
+            self._clean_up_on_exit = getattr(profile, "clean_up_on_exit", True)
             self.name.setText(profile.name)
             self.app_id.setText(profile.app_id)
             self.steam_executable.setText(profile.steam_executable)
@@ -403,8 +408,38 @@ class MainWindow(QMainWindow):
             app_id=self.app_id.text(),
             steam_executable=self.steam_executable.text(),
             request_timeout=float(self.request_timeout.text()),
+            clean_up_on_exit=self._clean_up_on_exit,
         )
         return _read_steam_profile(data)
+
+    def _write_fallback_json(self, profile: SteamProfile) -> None:
+        """Write baseline fallback configuration for the Steam bridge."""
+        try:
+            target_path = Path(self._socket_path).parent / "fallback.json"
+            target_path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
+            content = json.dumps(
+                profile.bridge_configuration(),
+                ensure_ascii=False,
+                indent=2,
+                allow_nan=False,
+            ) + "\n"
+            temp_path = target_path.with_name(f".{target_path.name}.tmp.{os.getpid()}")
+            flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_CLOEXEC
+            fd = os.open(temp_path, flags, 0o600)
+            try:
+                with os.fdopen(fd, "wb") as f:
+                    f.write(content.encode("utf-8"))
+                    f.flush()
+                    os.fsync(f.fileno())
+                os.replace(temp_path, target_path)
+            except BaseException:
+                try:
+                    temp_path.unlink()
+                except OSError:
+                    pass
+                raise
+        except Exception as exc:
+            logger.warning("Could not write fallback configuration: %s", exc)
 
     def save_profile(self) -> bool:
         """Save the active profile to persistent storage."""
@@ -422,6 +457,7 @@ class MainWindow(QMainWindow):
 
         self._dirty = False
         self.isDirtyChanged.emit(False)
+        self._write_fallback_json(profile)
         msg = f"Saved profile '{profile.name}'. System paths and Steam setup have not been checked."
         self.status.setText(msg)
         self._status_text = msg
@@ -483,6 +519,10 @@ class MainWindow(QMainWindow):
             return float(self.request_timeout.text())
         except ValueError:
             return 30.0
+
+    @Property(bool, notify=currentProfileChanged)
+    def currentProfileCleanUpOnExit(self) -> bool:
+        return self._clean_up_on_exit
 
     @Property("QVariantList", notify=currentProfileChanged)
     def currentProfileWrappers(self) -> list[dict[str, Any]]:
@@ -702,6 +742,16 @@ class MainWindow(QMainWindow):
         self._mark_dirty()
         self.setupPathsChanged.emit()
 
+    @Slot(bool)
+    def updateCleanUpOnExit(self, enabled: bool) -> None:
+        self._clean_up_on_exit = enabled
+        try:
+            self._current_profile = self.profile_from_fields()
+        except Exception:
+            pass
+        self._mark_dirty()
+        self.currentProfileChanged.emit()
+
     @Slot(str, "QVariantMap")
     def addCompanionStep(self, target: str, data: dict[str, Any]) -> None:
         step = self._dict_to_step(data)
@@ -909,6 +959,14 @@ class MainWindow(QMainWindow):
     @Slot(str, result="QVariantMap")
     def parseDesktopFile(self, path: str) -> dict[str, Any]:
         return parse_desktop_entry(path)
+
+    @Slot(result="QVariantList")
+    def getKnownApplications(self) -> list[dict[str, Any]]:
+        return discover_desktop_entries()
+
+    @Slot(str, result="QVariantList")
+    def getKnownApplicationsFromDir(self, directory: str) -> list[dict[str, Any]]:
+        return discover_desktop_entries(directory or None)
 
     @Slot(str, result=str)
     def deriveCompanionName(self, executable: str) -> str:
@@ -1229,11 +1287,12 @@ class MainWindow(QMainWindow):
         for step in profile.after:
             self._session_steps.append({"name": step.name, "status": "pending", "detail": "Waiting for game start..."})
 
+        self._write_fallback_json(profile)
         self.sessionStepsChanged.emit()
         self.sessionActiveChanged.emit(True)
 
         try:
-            self._runner.launch(profile, socket_path=self._socket_path)
+            self._runner.launch(profile, socket_path=self._socket_path, auto_cleanup=profile.clean_up_on_exit)
         except Exception as exc:
             self._status_text = f"Launch failed: {exc}"
             self.statusMessageChanged.emit(self._status_text)
@@ -1311,6 +1370,30 @@ class MainWindow(QMainWindow):
     @Slot(str)
     def copyToClipboard(self, text: str) -> None:
         QGuiApplication.clipboard().setText(text)
+
+    @Slot(str, result="QVariantList")
+    def splitArguments(self, text: str) -> list[str]:
+        if not text or not text.strip():
+            return []
+        try:
+            return shlex.split(text.strip())
+        except ValueError:
+            try:
+                return shlex.split(text.strip() + '"')
+            except ValueError:
+                return text.strip().split()
+
+    @Slot("QVariantList", result=str)
+    def joinArguments(self, args: Any) -> str:
+        if not args:
+            return ""
+        if isinstance(args, str):
+            return args
+        cleaned: list[str] = []
+        for a in args:
+            if a is not None:
+                cleaned.append(str(a))
+        return shlex.join(cleaned)
 
     @Slot(str, str, result=str)
     def browseFile(self, title: str, filter_str: str) -> str:

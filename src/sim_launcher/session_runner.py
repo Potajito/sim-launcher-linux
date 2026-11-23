@@ -61,8 +61,10 @@ class ObservableSteamSession(SteamSession):
         on_step: Callable[[str, str, str], None] | None = None,
         on_diagnostic: Callable[[str], None] | None = None,
         terminate_timeout: float = 2.0,
+        auto_cleanup: bool | None = None,
     ) -> ObservableSteamSession:
         validate_steam_profile(profile)
+        cleanup = profile.clean_up_on_exit if auto_cleanup is None else auto_cleanup
         session = cls(
             profile.name,
             profile.app_id,
@@ -76,6 +78,7 @@ class ObservableSteamSession(SteamSession):
             on_state=on_state,
             on_step=on_step,
             on_diagnostic=on_diagnostic,
+            auto_cleanup=cleanup,
         )
         return session
 
@@ -94,6 +97,7 @@ class ObservableSteamSession(SteamSession):
         on_state: Callable[[str], None] | None = None,
         on_step: Callable[[str, str, str], None] | None = None,
         on_diagnostic: Callable[[str], None] | None = None,
+        auto_cleanup: bool = False,
     ):
         super().__init__(
             name,
@@ -105,6 +109,7 @@ class ObservableSteamSession(SteamSession):
             steam_executable=steam_executable,
             ttl=ttl,
             terminate_timeout=terminate_timeout,
+            auto_cleanup=auto_cleanup,
         )
         self._on_state = on_state
         self._on_step = on_step
@@ -129,7 +134,8 @@ class ObservableSteamSession(SteamSession):
             found = False
             for res in reversed(self.results):
                 if res.name == step.name:
-                    self._notify_step(step.name, res.state, res.detail)
+                    detail = res.detail or "Process started and ready"
+                    self._notify_step(step.name, res.state, detail)
                     found = True
                     break
             if not found:
@@ -190,13 +196,15 @@ class SessionRunner(QObject):
     def _emit_step(self, name: str, status: str, detail: str) -> None:
         self.stepUpdated.emit(name, status, detail)
 
-    def launch(self, profile: SteamProfile, socket_path: str | os.PathLike[str] | None = None) -> None:
+    def launch(self, profile: SteamProfile, socket_path: str | os.PathLike[str] | None = None,
+               auto_cleanup: bool | None = None) -> None:
         """Launch a Steam session in a dedicated background thread with its own asyncio loop."""
         if self._is_active:
             raise RuntimeError("A session is already running")
 
         validate_steam_profile(profile)
         sock = Path(socket_path) if socket_path is not None else default_socket_path()
+        cleanup = profile.clean_up_on_exit if auto_cleanup is None else auto_cleanup
 
         self._is_active = True
         self._emit_state("preflight")
@@ -214,6 +222,7 @@ class SessionRunner(QObject):
                     on_state=self._emit_state,
                     on_step=self._emit_step,
                     on_diagnostic=self._emit_diagnostic,
+                    auto_cleanup=cleanup,
                 )
 
                 self._emit_diagnostic(f"Using broker socket: {sock}")

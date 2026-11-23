@@ -57,6 +57,38 @@ def test_timeout_and_owned_cleanup(tmp_path):
         raise AssertionError("owned child survived cleanup")
 
 
+def test_descendant_and_process_group_cleanup(tmp_path):
+    parent_pidfile = tmp_path / "parent_pid"
+    child_pidfile = tmp_path / "child_pid"
+    ready_marker = tmp_path / "ready"
+    script = (
+        "import os, sys, subprocess, time\n"
+        "with open(sys.argv[1], 'w') as f: f.write(str(os.getpid()))\n"
+        "p = subprocess.Popen([sys.executable, '-c', "
+        "'import os, sys, time; open(sys.argv[1], \"w\").write(str(os.getpid())); time.sleep(60)', "
+        "sys.argv[2]])\n"
+        "with open(sys.argv[3], 'w') as f: f.write('ready')\n"
+        "p.wait()\n"
+    )
+    cmd = command(script, parent_pidfile, child_pidfile, ready_marker)
+    step = Step("wrapper_app", cmd, readiness=Readiness("path", str(ready_marker), 2.0), stop_on_end=True)
+    sim = command("import time; time.sleep(0.1)")
+    session = Session(Profile("test", sim, before=(step,)), terminate_timeout=0.5)
+    assert asyncio.run(session.run()) == "finished"
+    assert session.results[0].state == "ready"
+    assert "ready" in session.results[0].detail
+
+    parent_pid = int(parent_pidfile.read_text())
+    child_pid = int(child_pidfile.read_text())
+    for p in (parent_pid, child_pid):
+        try:
+            os.kill(p, 0)
+        except ProcessLookupError:
+            pass
+        else:
+            raise AssertionError(f"Process {p} survived cleanup")
+
+
 def test_existing_marker_and_cancellation(tmp_path):
     marker = tmp_path / "existing"
     marker.touch()

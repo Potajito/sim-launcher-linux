@@ -68,7 +68,7 @@ def test_loaded_profile_drives_session_with_fake_steam(tmp_path, monkeypatch):
     fake.chmod(0o700)
     monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
     store = SteamProfileStore(tmp_path / "profile")
-    store.save(SteamProfile("test", "1", {"EMPTY": ""}, steam_executable=str(fake), request_timeout=2))
+    store.save(SteamProfile("test", "1", {"EMPTY": ""}, steam_executable=str(fake), request_timeout=2, clean_up_on_exit=False))
     session = SteamSession.from_profile(store.load(), tmp_path / "s")
     async def run():
         task = asyncio.create_task(session.run())
@@ -79,6 +79,29 @@ def test_loaded_profile_drives_session_with_fake_steam(tmp_path, monkeypatch):
             assert marker.read_text() == ""
             session.end_session()
             assert await task == "finished"
+        finally:
+            if not task.done():
+                session.end_session()
+                await task
+    asyncio.run(run())
+
+
+def test_loaded_profile_auto_cleanup_on_sim_end(tmp_path, monkeypatch):
+    marker = tmp_path / "result"
+    fake = tmp_path / "steam"
+    code = "import os,pathlib,sys; pathlib.Path(sys.argv[1]).write_text(os.environ['EMPTY'])"
+    fake.write_text('#!' + sys.executable + '\nimport os,sys\nos.environ["SteamAppId"] = "1"\nos.execv(sys.executable, [sys.executable, "-m", "sim_launcher.steam_bridge", "--socket", ' + repr(str(tmp_path / "s")) + ', "--", sys.executable, "-c", ' + repr(code) + ', ' + repr(str(marker)) + '])\n')
+    fake.chmod(0o700)
+    monkeypatch.setenv("PYTHONPATH", str(Path(__file__).resolve().parents[1] / "src"))
+    store = SteamProfileStore(tmp_path / "profile_auto")
+    store.save(SteamProfile("test_auto", "1", {"EMPTY": ""}, steam_executable=str(fake), request_timeout=2, clean_up_on_exit=True))
+    session = SteamSession.from_profile(store.load(), tmp_path / "s")
+    async def run():
+        task = asyncio.create_task(session.run())
+        try:
+            assert await asyncio.wait_for(task, 3) == "finished"
+            assert marker.read_text() == ""
+            assert session.state == "finished"
         finally:
             if not task.done():
                 session.end_session()

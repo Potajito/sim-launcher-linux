@@ -376,6 +376,40 @@ Item {
                                     }
                                 }
                             }
+
+                            // Clean Up Companions on Exit
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+                                Layout.topMargin: 4
+
+                                CheckBox {
+                                    id: cleanUpOnExitCheck
+                                    text: "Clean up companions when simulator ends"
+                                    checked: (root.ctrl && root.ctrl.currentProfileCleanUpOnExit !== undefined) ? root.ctrl.currentProfileCleanUpOnExit : true
+                                    font.bold: true
+                                    font.pixelSize: 14
+                                    contentItem: Text {
+                                        text: cleanUpOnExitCheck.text
+                                        font: cleanUpOnExitCheck.font
+                                        color: "#e2e8f0"
+                                        verticalAlignment: Text.AlignVCenter
+                                        leftPadding: cleanUpOnExitCheck.indicator.width + 8
+                                    }
+                                    onToggled: {
+                                        if (root.ctrl) root.ctrl.updateCleanUpOnExit(checked)
+                                    }
+                                }
+
+                                Text {
+                                    text: "Automatically terminate owned companion applications when the simulator exits without requiring manual confirmation (recommended)."
+                                    color: "#64748b"
+                                    font.pixelSize: 13
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    leftPadding: cleanUpOnExitCheck.indicator.width + 8
+                                }
+                            }
                         }
                     }
 
@@ -394,11 +428,24 @@ Item {
 
                         RowLayout {
                             Layout.fillWidth: true
+                            spacing: 8
                             SimButton {
                                 text: "+ Add Companion"
                                 variant: "primary"
                                 implicitHeight: 34
                                 onClicked: companionDialog.openForAdd("before")
+                            }
+                            SimButton {
+                                text: "+ Add Known App…"
+                                variant: "secondary"
+                                implicitHeight: 34
+                                onClicked: {
+                                    if (typeof knownAppsDialog !== "undefined" && knownAppsDialog) {
+                                        knownAppsDialog.openDialog(function(app) {
+                                            companionDialog.openForAddWithApp("before", app)
+                                        })
+                                    }
+                                }
                             }
                             Item { Layout.fillWidth: true }
                         }
@@ -461,7 +508,7 @@ Item {
 
                                     // Executable & Args
                                     Text {
-                                        text: (modelData.command_executable || "") + " " + ((modelData.command_args || []).join(" "))
+                                        text: (modelData.command_executable || "") + ((modelData.command_args && modelData.command_args.length) ? (" " + (root.ctrl && root.ctrl.joinArguments ? root.ctrl.joinArguments(modelData.command_args) : modelData.command_args.join(" "))) : "")
                                         color: "#cbd5e1"
                                         font.family: "Monospace"
                                         font.pixelSize: 13
@@ -638,7 +685,7 @@ Item {
                                     }
 
                                     Text {
-                                        text: (modelData.args || []).join(" ")
+                                        text: (modelData.args && modelData.args.length) ? (root.ctrl && root.ctrl.joinArguments ? root.ctrl.joinArguments(modelData.args) : modelData.args.join(" ")) : "—"
                                         color: "#cbd5e1"
                                         font.family: "Monospace"
                                         font.pixelSize: 13

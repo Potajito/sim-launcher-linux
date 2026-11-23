@@ -1,6 +1,7 @@
 """Offscreen tests for the desktop Steam profile editor and QtQuick UI."""
 import json
 import os
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -467,4 +468,153 @@ def test_ui_confirm_discard_dialog_dark_styling(qt_app):
     assert "background-color: #141722" in dlg.styleSheet()
     assert "color: #00b4d8" in dlg.styleSheet()
     dlg.close()
+
+
+def test_ui_known_applications_discovery(tmp_path, qt_app):
+    window = MainWindow()
+    # Test with custom tmp_path containing desktop entries
+    app1 = tmp_path / "tinypedal.desktop"
+    app1.write_text("""[Desktop Entry]
+Type=Application
+Name=TinyPedal
+Comment=Overlay for Racing Simulator
+Exec=env DESKTOPINTEGRATION=1 /opt/tinypedal.appimage --tray
+Icon=tinypedal
+""")
+    app2 = tmp_path / "crewchief.desktop"
+    app2.write_text("""[Desktop Entry]
+Type=Application
+Name=Crew Chief V4
+Exec=/opt/crewchief/CrewChiefV4.exe
+Path=/opt/crewchief
+""")
+    apps = window.getKnownApplicationsFromDir(str(tmp_path))
+    assert len(apps) == 2
+    assert apps[0]["name"] == "Crew Chief V4"
+    assert apps[0]["executable"] == "/opt/crewchief/CrewChiefV4.exe"
+    assert apps[0]["cwd"] == "/opt/crewchief"
+    assert apps[1]["name"] == "TinyPedal"
+    assert apps[1]["executable"] == "/opt/tinypedal.appimage"
+    assert apps[1]["args"] == ["--tray"]
+    assert apps[1]["env"] == {"DESKTOPINTEGRATION": "1"}
+
+    # Also verify default getKnownApplications() returns a list
+    installed = window.getKnownApplications()
+    assert isinstance(installed, list)
+    window.close()
+
+
+def test_ui_known_apps_dialog_and_companion_integration(tmp_path, qt_app):
+    from PySide6.QtQml import QQmlComponent
+    from PySide6.QtCore import QUrl
+
+    repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles")
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+    engine = window.widget.engine()
+
+    # Verify no QML load errors in main window with KnownAppsDialog instantiated
+    assert not window.widget.errors()
+
+    # Test CompanionDialog openForAddWithApp
+    comp_comp = QQmlComponent(engine, QUrl(str(Path(__file__).resolve().parent.parent / "src" / "sim_launcher" / "qml" / "CompanionDialog.qml")))
+    comp_dlg = comp_comp.create()
+    assert comp_dlg is not None
+
+    test_app = {
+        "name": "TinyPedal",
+        "executable": "/home/user/AppImages/tinypedal.appimage",
+        "args": ["--tray", "--port", "8080"],
+        "cwd": "/home/user",
+    }
+    comp_dlg.openForAddWithApp("before", test_app)
+    assert comp_dlg.property("stepName") == "TinyPedal"
+    assert comp_dlg.property("executable") == "/home/user/AppImages/tinypedal.appimage"
+    assert comp_dlg.property("args") == "--tray --port 8080"
+    assert comp_dlg.property("cwd") == "/home/user"
+    assert comp_dlg.property("selectedStage") == "before"
+
+    # Test KnownAppsDialog component, filtering, and selection
+    known_comp = QQmlComponent(engine, QUrl(str(Path(__file__).resolve().parent.parent / "src" / "sim_launcher" / "qml" / "KnownAppsDialog.qml")))
+    known_dlg = known_comp.create()
+    assert known_dlg is not None
+
+    apps = [
+        {"name": "TinyPedal", "executable": "/opt/tinypedal.appimage", "comment": "Telemetry overlay", "filename": "tinypedal.desktop"},
+        {"name": "Crew Chief V4", "executable": "/opt/crewchief.exe", "comment": "Spotter", "filename": "crewchief.desktop"},
+        {"name": "Discord", "executable": "flatpak run com.discordapp.Discord", "comment": "Chat", "filename": "discord.desktop"},
+    ]
+    known_dlg.setProperty("allApps", apps)
+    known_dlg.updateFilter()
+
+    # Search filter
+    known_dlg.setProperty("searchText", "crew")
+    known_dlg.updateFilter()
+    val = known_dlg.property("filteredModel")
+    filtered = val.toVariant() if hasattr(val, "toVariant") else val
+    assert len(filtered) == 1
+    assert filtered[0]["name"] == "Crew Chief V4"
+
+    # Selection through chooseApp emits appSelected signal
+    chosen = []
+    known_dlg.appSelected.connect(lambda app: chosen.append(app.toVariant() if hasattr(app, "toVariant") else app))
+    known_dlg.chooseApp(filtered[0])
+    assert len(chosen) == 1
+    assert chosen[0]["name"] == "Crew Chief V4"
+    assert chosen[0]["executable"] == "/opt/crewchief.exe"
+
+    window.close()
+
+
+def test_ui_split_and_join_arguments(tmp_path, qt_app):
+    repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles")
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+
+    args = ["--flag", "C:\\Program Files\\App\\app.exe", "simple"]
+    joined = window.joinArguments(args)
+    # The path with spaces should be quoted
+    assert "'C:\\Program Files\\App\\app.exe'" in joined or '"C:\\Program Files\\App\\app.exe"' in joined
+
+    split_back = window.splitArguments(joined)
+    assert split_back == args
+
+    # Empty and whitespace handling
+    assert window.splitArguments("") == []
+    assert window.splitArguments("   ") == []
+    assert window.joinArguments([]) == ""
+
+    # Unclosed quote fallback
+    fallback_split = window.splitArguments('arg1 "unclosed quote')
+    assert "arg1" in fallback_split
+
+    window.close()
+
+
+def test_ui_clean_up_on_exit_property_and_save(tmp_path, qt_app):
+    repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles")
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+
+    # Initial profile defaults clean_up_on_exit to True
+    assert window.currentProfileCleanUpOnExit is True
+
+    # Toggle to False
+    window.updateCleanUpOnExit(False)
+    assert window.currentProfileCleanUpOnExit is False
+    assert window.isDirty is True
+
+    # Save profile and verify persistence
+    window.save_profile()
+    assert window.isDirty is False
+
+    # Reload from repo
+    loaded = repo.load_profile(window.currentProfileId)
+    assert loaded.clean_up_on_exit is False
+
+    # Toggle back to True
+    window.updateCleanUpOnExit(True)
+    assert window.currentProfileCleanUpOnExit is True
+    window.save_profile()
+    assert repo.load_profile(window.currentProfileId).clean_up_on_exit is True
+
+    window.close()
+
 

@@ -7,9 +7,97 @@ from collections import deque
 from dataclasses import dataclass
 import os
 from pathlib import Path
+import shutil
+import signal
+import subprocess
 
 from .desktop_entry import parse_desktop_entry
 from .profile import Command, Profile, Readiness, Step, validate_profile
+
+
+def _get_process_descendants(root_pid: int) -> list[int]:
+    """Recursively find all descendant PIDs of a process using /proc."""
+    descendants: list[int] = []
+    to_scan = [root_pid]
+    scanned = set()
+    while to_scan:
+        curr = to_scan.pop()
+        if curr in scanned:
+            continue
+        scanned.add(curr)
+        task_dir = Path(f"/proc/{curr}/task")
+        if not task_dir.is_dir():
+            continue
+        try:
+            for t in task_dir.iterdir():
+                children_file = t / "children"
+                if children_file.is_file():
+                    for c in children_file.read_text().split():
+                        try:
+                            c_int = int(c)
+                            if c_int not in descendants and c_int != root_pid:
+                                descendants.append(c_int)
+                                to_scan.append(c_int)
+                        except ValueError:
+                            pass
+        except (OSError, ValueError):
+            pass
+    return descendants
+
+
+def _detect_wineprefix(process_pid: int, command_cwd: str | None, env: dict[str, str | None]) -> str | None:
+    """Detect wineprefix from environment, cwd path, or process environ."""
+    if env.get("WINEPREFIX"):
+        return str(env["WINEPREFIX"])
+    if command_cwd:
+        p = Path(command_cwd)
+        for parent in [p, *p.parents]:
+            if parent.name == "drive_c":
+                return str(parent.parent)
+    try:
+        environ_file = Path(f"/proc/{process_pid}/environ")
+        if environ_file.is_file():
+            for entry in environ_file.read_bytes().split(b"\x00"):
+                if entry.startswith(b"WINEPREFIX="):
+                    val = entry.split(b"=", 1)[1].decode(errors="replace")
+                    if val:
+                        return val
+    except Exception:
+        pass
+    return None
+
+
+def _stop_wineprefix(prefix: str, executable: str | None = None) -> None:
+    """Clean up wine processes for a companion's wineprefix if wineserver is active."""
+    candidates = []
+    if executable:
+        candidates.append(Path(executable).parent / "wineserver")
+    candidates.extend([
+        Path(prefix) / "bin" / "wineserver",
+        Path(prefix).parent / "bin" / "wineserver",
+        Path("/var/home/pablo/linux-simracing-utils/bin/wineserver"),
+    ])
+    wineserver_bin = None
+    for cand in candidates:
+        if cand.is_file() and os.access(cand, os.X_OK):
+            wineserver_bin = str(cand)
+            break
+    if not wineserver_bin:
+        wineserver_bin = shutil.which("wineserver")
+
+    if wineserver_bin:
+        try:
+            env = os.environ.copy()
+            env["WINEPREFIX"] = prefix
+            subprocess.run(
+                [wineserver_bin, "-k"],
+                env=env,
+                timeout=2.0,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+        except Exception:
+            pass
 
 
 class SessionCancelled(Exception):
@@ -46,6 +134,7 @@ class Session:
         self.diagnostics: deque[str] = deque(maxlen=100)
         self._cancel = asyncio.Event()
         self._owned: list[tuple[asyncio.subprocess.Process, bool]] = []
+        self._owned_meta: dict[int, dict[str, Any]] = {}
         self._used = False
 
     def cancel(self) -> None:
@@ -97,6 +186,7 @@ class Session:
             stdin=asyncio.subprocess.DEVNULL,
             stdout=asyncio.subprocess.DEVNULL,
             stderr=asyncio.subprocess.DEVNULL,
+            start_new_session=True,
         ))
         interrupted = False
         try:
@@ -109,6 +199,11 @@ class Session:
                 process = await spawn_task
         except (OSError, ValueError) as exc:
             raise StepFailure(f"Could not start process: {type(exc).__name__}: {exc}") from exc
+        wineprefix = _detect_wineprefix(process.pid, cwd, env)
+        self._owned_meta[process.pid] = {
+            "wineprefix": wineprefix,
+            "executable": argv[0] if argv else None,
+        }
         self._owned.append((process, stop))
         if interrupted:
             raise asyncio.CancelledError
@@ -151,27 +246,69 @@ class Session:
             if step.required:
                 raise
         else:
-            self.results.append(StepResult(step.name, "ready"))
+            self.results.append(StepResult(step.name, "ready", "Process started and ready"))
 
     async def _cleanup(self) -> None:
-        # Signal only the exact direct children that this session spawned and the
-        # profile explicitly opted into stopping. Never signal a process group.
+        # Terminate owned processes: signal the process group created for the spawned
+        # child, any discovered descendant processes, and companion wineprefixes.
         for process, stop in reversed(self._owned):
             if not stop or process.returncode is not None:
                 continue
+            pid = process.pid
+            meta = self._owned_meta.get(pid, {})
+            wineprefix = meta.get("wineprefix")
+
+            # Gather descendant PIDs before parent termination breaks child hierarchy
+            descendants = _get_process_descendants(pid)
+
+            # Signal the spawned process group (isolated via start_new_session)
+            try:
+                os.killpg(pid, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass
+
+            # Also signal the direct process handle
             try:
                 process.terminate()
+            except ProcessLookupError:
+                pass
+
+            # Signal any collected descendants in case they detached
+            for d_pid in descendants:
+                try:
+                    os.kill(d_pid, signal.SIGTERM)
+                except (ProcessLookupError, PermissionError):
+                    pass
+
+            try:
                 await asyncio.wait_for(process.wait(), self.terminate_timeout)
             except ProcessLookupError:
                 pass
             except TimeoutError:
+                # Escalate to SIGKILL on timeout
+                try:
+                    os.killpg(pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
                 try:
                     process.kill()
                     await asyncio.wait_for(process.wait(), self.terminate_timeout)
                 except ProcessLookupError:
                     pass
                 except TimeoutError:
-                    self.diagnostics.append("A child did not exit after termination and kill")
+                    self.diagnostics.append(f"Process {pid} did not exit after termination and kill")
+
+            # Ensure all descendants are dead
+            for d_pid in descendants:
+                try:
+                    os.kill(d_pid, 0)
+                    os.kill(d_pid, signal.SIGKILL)
+                except (ProcessLookupError, PermissionError):
+                    pass
+
+            # If a dedicated companion wineprefix was detected, clean up wineserver
+            if wineprefix:
+                _stop_wineprefix(wineprefix, meta.get("executable"))
 
     async def _after_step(self, step: Step, simulator: asyncio.subprocess.Process) -> None:
         step_task = asyncio.create_task(self._step(step))

@@ -19,6 +19,15 @@ Dialog {
 
     property bool isEdit: false
     property int editIndex: -1
+    property var ctrl: null
+
+    function formatArgs(argList) {
+        if (!argList || argList.length === 0) return ""
+        if (root.ctrl && root.ctrl.joinArguments) {
+            return root.ctrl.joinArguments(argList)
+        }
+        return argList.join(" ")
+    }
 
     property alias executable: exeField.text
     property alias args: argsField.text
@@ -35,7 +44,7 @@ Dialog {
         isEdit = true
         editIndex = index
         exeField.text = (data && data.executable) || ""
-        argsField.text = (data && data.args ? data.args : []).join(" ")
+        argsField.text = formatArgs(data && data.args)
         open()
     }
 
