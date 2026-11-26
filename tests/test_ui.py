@@ -620,23 +620,24 @@ def test_ui_clean_up_on_exit_property_and_save(tmp_path, qt_app):
 
 
 def test_ui_header_version_display(tmp_path, qt_app):
+    from sim_launcher import __version__
     repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles")
     window = MainWindow(store=repo.legacy_store, repo=repo)
 
     # Core window properties
-    assert window.appVersion == "0.1"
-    assert window.appVersionTag == "v0.1"
-    assert window.version == "0.1"
-    assert window.version_tag == "v0.1"
-    assert window.version_label.text() == "v0.1"
+    assert window.appVersion == __version__
+    assert window.appVersionTag == f"v{__version__}"
+    assert window.version == __version__
+    assert window.version_tag == f"v{__version__}"
+    assert window.version_label.text() == f"v{__version__}"
     assert not window.widget.errors()
 
     # QML header brand layout inspection
     root = window.widget.rootObject()
     version_item = root.findChild(QObject, "versionText")
     assert version_item is not None
-    assert version_item.property("text") == "v0.1"
-    assert version_item.property("versionNumber") == "0.1"
+    assert version_item.property("text") == f"v{__version__}"
+    assert version_item.property("versionNumber") == __version__
 
     window.close()
 

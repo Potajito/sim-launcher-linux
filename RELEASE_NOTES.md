@@ -1,0 +1,2 @@
+- Install or update the Steam bridge directly from the AppImage.
+- Fixed the app's displayed version and added the release number to the AppImage filename.

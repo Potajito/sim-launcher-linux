@@ -1,4 +1,3 @@
-import importlib.util
 import os
 from pathlib import Path
 import subprocess
@@ -6,9 +5,7 @@ import subprocess
 import pytest
 
 
-spec = importlib.util.spec_from_file_location("bridge_installer", Path(__file__).resolve().parents[1] / "tools" / "install_bridge.py")
-installer = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(installer)
+from sim_launcher import bridge_install as installer
 
 
 def fake_venv(monkeypatch, *, fail_smoke=False):
@@ -100,3 +97,57 @@ def test_interruption_after_switch_keeps_active_release(tmp_path, monkeypatch):
     with pytest.raises(KeyboardInterrupt):
         installer.install(root, tmp_path)
     assert (root / "bridge").resolve().exists()
+
+
+def test_bundled_install_copies_executable_and_switches_atomically(tmp_path, monkeypatch):
+    bundled = tmp_path / "appimage" / "sim-launcher-bridge"
+    bundled.parent.mkdir()
+    bundled.write_bytes(b"standalone bridge")
+    bundled.chmod(0o755)
+    smoke_paths = []
+    monkeypatch.setattr(installer, "_smoke", lambda path: smoke_paths.append(path))
+
+    root = tmp_path / "data"
+    release_id = installer.install_bundled(root, bundled)
+    installed = root / installer._link_target(release_id)
+
+    assert installed.read_bytes() == bundled.read_bytes()
+    assert installed.stat().st_mode & 0o777 == 0o700
+    assert os.access(root / "bridge", os.X_OK)
+    assert (root / "bridge").resolve() == installed
+    assert smoke_paths == [installed]
+    assert not (root / ".install.lock").exists()
+
+
+def test_failed_bundled_upgrade_keeps_previous_bridge(tmp_path, monkeypatch):
+    bundled = tmp_path / "sim-launcher-bridge"
+    bundled.write_bytes(b"standalone bridge")
+    bundled.chmod(0o755)
+    root = tmp_path / "data"
+    monkeypatch.setattr(installer, "_smoke", lambda _path: None)
+    first = installer.install_bundled(root, bundled)
+
+    def fail_smoke(_path):
+        raise RuntimeError("smoke failure")
+
+    monkeypatch.setattr(installer, "_smoke", fail_smoke)
+    with pytest.raises(RuntimeError, match="smoke failure"):
+        installer.install_bundled(root, bundled)
+
+    assert (root / "bridge").resolve() == root / installer._link_target(first)
+    assert [path.name for path in (root / "releases").iterdir()] == [first]
+
+
+def test_bundled_install_refuses_non_executable_source_and_insecure_root(tmp_path):
+    bundled = tmp_path / "sim-launcher-bridge"
+    bundled.write_bytes(b"standalone bridge")
+    root = tmp_path / "data"
+    with pytest.raises(ValueError, match="not executable"):
+        installer.install_bundled(root, bundled)
+
+    bundled.chmod(0o755)
+    root.mkdir(mode=0o755)
+    root.chmod(0o755)
+    with pytest.raises(ValueError, match="private and owned"):
+        installer.install_bundled(root, bundled)
+    assert not (root / "bridge").exists()

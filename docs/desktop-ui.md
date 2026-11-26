@@ -71,6 +71,7 @@ A graphical desktop environment is required. For testing in headless or containe
 - Categorized findings with `PASS`, `WARNING`, and `ERROR` levels. Launch is blocked if required prerequisites fail.
 
 ### 6. Guided Steam bridge setup
+- The AppImage includes a standalone bridge that can be installed or updated from Steam Setup. The Session view also offers installation when the configured bridge is missing. Installation is per-user and does not change Steam launch options.
 - Automatically generates the one-time Steam Launch Options string:
   ```text
   "/path/to/sim-launcher-bridge" --socket "/run/user/1000/sim-launcher/bridge.sock" --fallback "/path/to/fallback.json" -- %command%

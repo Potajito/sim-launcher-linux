@@ -20,7 +20,7 @@ from typing import Any
 
 logger = logging.getLogger(__name__)
 
-from PySide6.QtCore import Property, QObject, QUrl, Signal, Slot
+from PySide6.QtCore import Property, QObject, QRunnable, QThreadPool, QUrl, Signal, Slot
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtQuickControls2 import QQuickStyle
 from PySide6.QtQuickWidgets import QQuickWidget
@@ -30,6 +30,8 @@ from PySide6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout,
 
 from . import __version__
 
+from .bridge_install import install as install_bridge_from_source
+from .bridge_install import install_bundled as install_bundled_bridge
 from .desktop_entry import discover_desktop_entries, parse_desktop_entry
 from .preflight import PreflightReport, run_preflight
 from .profile import Command, Readiness, Step, Wrapper
@@ -38,6 +40,32 @@ from .session_runner import SessionRunner, default_socket_path
 from .steam_discovery import SteamGame, discover_steam_games
 from .steam_profile import SteamProfile, SteamProfileStore, _read_steam_profile, validate_steam_profile
 from .steam_setup import prepare_steam_setup, preview_steam_setup
+
+
+class _BridgeInstallSignals(QObject):
+    finished = Signal(bool, str)
+
+
+class _BridgeInstallTask(QRunnable):
+    def __init__(self, root: Path, bundle_path: Path | None, source_path: Path | None):
+        super().__init__()
+        self.root = root
+        self.bundle_path = bundle_path
+        self.source_path = source_path
+        self.signals = _BridgeInstallSignals()
+
+    @Slot()
+    def run(self) -> None:
+        try:
+            if self.bundle_path is not None:
+                install_bundled_bridge(self.root, self.bundle_path)
+            elif self.source_path is not None:
+                install_bridge_from_source(self.root, self.source_path)
+            else:
+                raise RuntimeError("No bridge installer is available in this build")
+            self.signals.finished.emit(True, str(self.root / "bridge"))
+        except Exception as exc:
+            self.signals.finished.emit(False, str(exc))
 
 
 def _qt_to_kdialog_filter(filter_str: str) -> str:
@@ -250,6 +278,7 @@ class MainWindow(QMainWindow):
     preflightChanged = Signal()
     setupPathsChanged = Signal()
     steamGamesChanged = Signal()
+    bridgeInstallationChanged = Signal()
 
     def __init__(self, store: SteamProfileStore | None = None,
                  repo: SteamProfileRepository | None = None):
@@ -281,6 +310,9 @@ class MainWindow(QMainWindow):
         # Setup paths
         self._bridge_path = self._find_default_bridge()
         self._socket_path = str(default_socket_path())
+        self._bridge_installing = False
+        self._bridge_install_status = ""
+        self._bridge_install_task: _BridgeInstallTask | None = None
 
         # Compatibility helper widgets (for existing tests and headless headless queries)
         self.version = __version__
@@ -333,9 +365,29 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self.widget)
 
     def _find_default_bridge(self) -> str:
-        data_home = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
-        candidate = Path(data_home) / "sim-launcher" / "bridge"
+        data_home = os.environ.get("XDG_DATA_HOME")
+        base = Path(data_home) if data_home and os.path.isabs(data_home) else Path.home() / ".local/share"
+        candidate = base / "sim-launcher" / "bridge"
         return str(candidate)
+
+    def _find_bundled_bridge(self) -> Path | None:
+        if getattr(sys, "frozen", False):
+            candidate = Path(sys.executable).absolute().parent / "sim-launcher-bridge"
+            if candidate.is_file() and os.access(candidate, os.X_OK):
+                return candidate
+        return None
+
+    def _source_checkout(self) -> Path | None:
+        if getattr(sys, "frozen", False):
+            return None
+        candidate = Path(__file__).resolve().parents[2]
+        if (candidate / "pyproject.toml").is_file():
+            return candidate
+        return None
+
+    def _bridge_is_installed(self) -> bool:
+        path = Path(self._bridge_path)
+        return path.is_file() and os.access(path, os.X_OK)
 
     def _mark_dirty(self) -> None:
         if not self._loading:
@@ -670,6 +722,18 @@ class MainWindow(QMainWindow):
     @Property(str, notify=setupPathsChanged)
     def bridgePath(self) -> str:
         return self._bridge_path
+
+    @Property(bool, notify=bridgeInstallationChanged)
+    def bridgeInstalled(self) -> bool:
+        return self._bridge_is_installed()
+
+    @Property(bool, notify=bridgeInstallationChanged)
+    def bridgeInstalling(self) -> bool:
+        return self._bridge_installing
+
+    @Property(str, notify=bridgeInstallationChanged)
+    def bridgeInstallStatus(self) -> str:
+        return self._bridge_install_status
 
     @Property(str, notify=setupPathsChanged)
     def socketPath(self) -> str:
@@ -1364,6 +1428,7 @@ class MainWindow(QMainWindow):
     def setBridgePath(self, path: str) -> None:
         self._bridge_path = path
         self.setupPathsChanged.emit()
+        self.bridgeInstallationChanged.emit()
 
     @Slot(str)
     def setSocketPath(self, path: str) -> None:
@@ -1378,11 +1443,40 @@ class MainWindow(QMainWindow):
     @Slot(result=str)
     def detectBridge(self) -> str:
         found = self._find_default_bridge()
-        if Path(found).exists():
+        if Path(found).is_file() and os.access(found, os.X_OK):
             self._bridge_path = found
             self.setupPathsChanged.emit()
+            self.bridgeInstallationChanged.emit()
             return found
         return ""
+
+    @Slot()
+    def installBridge(self) -> None:
+        if self._bridge_installing:
+            return
+        self._bridge_installing = True
+        self._bridge_install_status = "Installing the Steam bridge..."
+        self.bridgeInstallationChanged.emit()
+
+        default_bridge = Path(self._find_default_bridge())
+        bundle_path = self._find_bundled_bridge()
+        source_path = None if bundle_path is not None else self._source_checkout()
+        task = _BridgeInstallTask(default_bridge.parent, bundle_path, source_path)
+        task.signals.finished.connect(self._on_bridge_install_finished)
+        self._bridge_install_task = task
+        QThreadPool.globalInstance().start(task)
+
+    @Slot(bool, str)
+    def _on_bridge_install_finished(self, success: bool, detail: str) -> None:
+        self._bridge_installing = False
+        self._bridge_install_task = None
+        if success:
+            self._bridge_path = detail
+            self._bridge_install_status = f"Bridge installed at {detail}"
+            self.setupPathsChanged.emit()
+        else:
+            self._bridge_install_status = f"Bridge installation failed: {detail}"
+        self.bridgeInstallationChanged.emit()
 
     @Slot(str)
     def copyToClipboard(self, text: str) -> None:
@@ -1517,6 +1611,11 @@ class MainWindow(QMainWindow):
         return False
 
     def closeEvent(self, event):
+        if self._bridge_installing:
+            self._bridge_install_status = "Bridge installation is still running. Close the window when it finishes."
+            self.bridgeInstallationChanged.emit()
+            event.ignore()
+            return
         if self._runner.is_active:
             if os.environ.get("QT_QPA_PLATFORM") != "offscreen":
                 dlg = ActiveSessionCloseDialog(self)

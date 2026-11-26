@@ -13,7 +13,7 @@ Sim Launcher gets your simulator and the other apps you use for a session going 
 
 ## Getting started
 
-1. Install the application and the host bridge as described below, then start `sim-launcher` or the AppImage.
+1. Start `sim-launcher` or the AppImage. In the AppImage, click **Install Steam Bridge** on the Session screen or **Install Bridge** in Steam Setup. For a source install, follow the bridge instructions below.
 2. Open the **Setup Wizard**, pick a Steam game and add any companions, wrappers and environment settings you need. Save your profile. You can edit it later under **Profiles**.
 3. Open **Steam Setup** and check the bridge path. Back up your game's existing Steam Launch Options and use the review bundle to inspect the proposed settings. If you already have launch options, carry their wrapper and environment settings into your profile and review the fallback configuration; replacing the old options without doing this can change how the game runs.
 4. Copy the generated launch options into Steam: right-click the game in your Library, select **Properties**, and paste them into **Launch Options** under **General**. Sim Launcher does not change this field for you.
@@ -65,11 +65,11 @@ The installer prints the bridge path and does not change Steam's launch options.
 
 ### Build an AppImage
 
-On x86_64 Linux, install Python 3.13 with its shared library and `venv` module, plus `curl` and `sha256sum`, then run:
+On x86_64 Linux, install Python 3.13 with its shared library and `venv` module, plus Git, `curl` and `sha256sum`, then run from a checkout with release tags available:
 
 ```sh
 ./tools/build_appimage.sh
-./dist/Sim_Launcher-x86_64.AppImage
+./dist/Sim_Launcher-0.5-x86_64.AppImage
 ```
 
-The build creates an isolated environment, installs its pinned dependencies and downloads a checksum-verified appimagetool. Set `PYTHON` to a Python 3.13 executable or `APPIMAGETOOL` to an existing executable if needed. The AppImage still needs the separately installed host bridge. Compatibility with older distributions depends on the build system's libraries; if FUSE is unavailable, try `--appimage-extract-and-run`.
+The filename above is an example; use the version printed by the build. The build creates an isolated environment, installs its pinned dependencies and downloads a checksum-verified appimagetool. It uses the latest reachable release tag for the displayed version; fetch tags if needed, or set `SIM_LAUNCHER_BUILD_VERSION` explicitly when building without them. Set `PYTHON` to a Python 3.13 executable or `APPIMAGETOOL` to an existing executable if needed. The AppImage can install its bundled bridge to a stable location in your user account; installing or updating the bridge does not change Steam's launch options. Compatibility with older distributions depends on the build system's libraries; if FUSE is unavailable, try `--appimage-extract-and-run`.

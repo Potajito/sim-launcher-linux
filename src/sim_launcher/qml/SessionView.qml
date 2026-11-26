@@ -44,6 +44,52 @@ Item {
             width: parent.width
             spacing: 16
 
+            Rectangle {
+                objectName: "bridgeWarning"
+                visible: root.ctrl && (!root.ctrl.bridgeInstalled || root.ctrl.bridgeInstalling)
+                Layout.fillWidth: true
+                implicitHeight: bridgeWarningContent.implicitHeight + 24
+                color: "#2a1e12"
+                border.color: "#f59e0b"
+                radius: 6
+
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: root.ctrl && !root.ctrl.bridgeInstalling
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.ctrl.installBridge()
+                }
+
+                ColumnLayout {
+                    id: bridgeWarningContent
+                    anchors.top: parent.top
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.margins: 12
+                    Text {
+                        text: root.ctrl && root.ctrl.bridgeInstalled ? "Updating Steam bridge" : "Steam bridge is not installed"
+                        color: "#fbbf24"
+                        font.bold: true
+                        font.pixelSize: 15
+                    }
+                    Text {
+                        text: root.ctrl ? root.ctrl.bridgeInstallStatus : ""
+                        visible: text !== ""
+                        color: "#cbd5e1"
+                        font.pixelSize: 13
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+                    SimButton {
+                        objectName: "installBridgeWarningButton"
+                        text: root.ctrl && root.ctrl.bridgeInstalling ? "Installing…" : "Install Steam Bridge"
+                        variant: "primary"
+                        enabled: root.ctrl && !root.ctrl.bridgeInstalling
+                        onClicked: root.ctrl.installBridge()
+                    }
+                }
+            }
+
             // Profile & Launch Action Card
             Rectangle {
                 Layout.fillWidth: true

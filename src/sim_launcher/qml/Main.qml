@@ -60,7 +60,7 @@ Rectangle {
                         Text {
                             id: versionText
                             objectName: "versionText"
-                            property string versionNumber: (root.ctrl && root.ctrl.appVersion) ? root.ctrl.appVersion.replace(/^v/, "") : "0.1"
+                            property string versionNumber: (root.ctrl && root.ctrl.appVersion) ? root.ctrl.appVersion.replace(/^v/, "") : ""
                             text: "v" + versionNumber
                             color: "#94a3b8"
                             font.pixelSize: 11

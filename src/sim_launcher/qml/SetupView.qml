@@ -75,6 +75,34 @@ Item {
 
                     RowLayout {
                         Layout.fillWidth: true
+                        Text {
+                            text: root.ctrl && root.ctrl.bridgeInstalled ? "Bridge installed" : "Bridge not installed"
+                            color: root.ctrl && root.ctrl.bridgeInstalled ? "#10b981" : "#fbbf24"
+                            font.pixelSize: 14
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        SimButton {
+                            objectName: "installBridgeSetupButton"
+                            text: root.ctrl && root.ctrl.bridgeInstalling ? "Installing…" : (root.ctrl && root.ctrl.bridgeInstalled ? "Update Bridge" : "Install Bridge")
+                            variant: "primary"
+                            Layout.alignment: Qt.AlignVCenter
+                            enabled: root.ctrl && !root.ctrl.bridgeInstalling
+                            onClicked: root.ctrl.installBridge()
+                        }
+                    }
+                    Text {
+                        text: root.ctrl ? root.ctrl.bridgeInstallStatus : ""
+                        visible: text !== ""
+                        color: "#cbd5e1"
+                        font.pixelSize: 13
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
                         Text { text: "Bridge Executable:"; color: "#cbd5e1"; Layout.preferredWidth: 140 }
                         TextField {
                             id: bridgeField

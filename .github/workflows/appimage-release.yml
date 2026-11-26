@@ -43,14 +43,26 @@ jobs:
           sudo apt-get install --yes squashfs-tools libegl1 libgl1 libopengl0
 
       - name: Build AppImage
-        run: ./tools/build_appimage.sh
+        id: build
+        env:
+          SIM_LAUNCHER_BUILD_VERSION: ${{ steps.versioning.outputs.version }}
+        run: |
+          ./tools/build_appimage.sh
+          build_version=$(cat build/appimage/SimLauncher.AppDir/usr/bin/_internal/sim_launcher/_build_version.txt)
+          echo "asset=dist/Sim_Launcher-${build_version}-x86_64.AppImage" >> "$GITHUB_OUTPUT"
 
       - name: Smoke test AppImage
+        env:
+          RELEASE_VERSION: ${{ steps.versioning.outputs.version }}
+          RELEASE_ASSET: ${{ steps.build.outputs.asset }}
         run: |
+          if [ -n "$RELEASE_VERSION" ]; then
+            test "$(cat build/appimage/SimLauncher.AppDir/usr/bin/_internal/sim_launcher/_build_version.txt)" = "$RELEASE_VERSION"
+          fi
           test_home=$(mktemp -d)
           set +e
           timeout 15s env HOME="$test_home" QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
-            ./dist/Sim_Launcher-x86_64.AppImage --appimage-extract-and-run > smoke.log 2>&1
+            "$RELEASE_ASSET" --appimage-extract-and-run > smoke.log 2>&1
           status=$?
           set -e
           cat smoke.log
@@ -63,17 +75,10 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.versioning.outputs.tag }}
           RELEASE_VERSION: ${{ steps.versioning.outputs.version }}
-          RELEASE_REASON: ${{ steps.versioning.outputs.reason }}
-          RELEASE_ASSET: dist/Sim_Launcher-x86_64.AppImage
+          RELEASE_ASSET: ${{ steps.build.outputs.asset }}
         run: |
-          notes_file=$(mktemp)
-          cat > "$notes_file" <<EOF
-          Sim Launcher $RELEASE_VERSION ($RELEASE_TAG)
-
-          - Build commit: $GITHUB_SHA
-          - Release note: $RELEASE_REASON
-          EOF
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --title "$RELEASE_VERSION" --notes-file RELEASE_NOTES.md
             gh release upload "$RELEASE_TAG" "$RELEASE_ASSET" \
               --repo "$GITHUB_REPOSITORY" \
               --clobber
@@ -82,5 +87,5 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --target "$GITHUB_SHA" \
               --title "$RELEASE_VERSION" \
-              --notes-file "$notes_file"
+              --notes-file RELEASE_NOTES.md
           fi
