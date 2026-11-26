@@ -1,32 +1,75 @@
 # Sim Launcher for Linux
 
-A planned desktop launcher for starting a simulator and its supporting software with as little repeated setup as possible. A launch profile describes the simulator, companion apps, startup order, environment and wrappers.
+Sim Launcher gets your simulator and the other apps you use for a session going from one place. Set up a profile once, choose what should start and when, and let the launcher handle the routine next time. It is built for Steam games on Linux, with an iRacing template to help you get started.
 
-The repository contains a headless direct-command orchestration core and an experimental Steam handoff implementation. An initial desktop editor can configure one Steam profile and fill an iRacing template; launching and setup guidance are still under development. See [core usage and limits](docs/orchestration-core.md) and [Steam integration status](docs/steam-integration.md).
+## What you can do
 
-- [Desktop profile editor](docs/desktop-ui.md)
-- [Product scope and user experience](docs/product.md)
-- [Technical architecture and Steam integration](docs/architecture.md)
-- [iRacing reference setup](docs/iracing-reference.md)
-- [Build plan and acceptance checks](docs/build-plan.md)
+- Create, edit and switch between profiles for different games or setups. The setup wizard can find installed Steam games, or you can enter an App ID yourself.
+- Start companion apps before or after the Steam launch handoff. Give each app its own arguments and working directory, choose whether a failure should stop startup, and optionally wait for a delay or a path to appear.
+- Configure wrappers and environment variables for the simulator. You can set a variable to an empty value or explicitly unset it.
+- Run preflight checks for things like Steam, executables, paths and the bridge before launching.
+- Follow session progress and diagnostics, cancel startup, and choose which companion apps started by the launcher should be stopped during cleanup. Already-running apps are left alone.
+- Use the iRacing template as a starting point for a setup with a hosts file and an irFFB Proton wrapper. Review the suggested settings and paths for your own system.
 
-Milestone 0 supports a conditional start on Steam integration; see the [baseline and handoff evidence](docs/evidence/2026-11-21-steam-handoff.md). Milestone 2 has a broker, bridge and handoff adapter under development; game lifetime tracking and live validation of this implementation remain open.
+## Getting started
 
-The first target is a repeatable iRacing session on the existing Linux setup, then a foundation for other simulators. The proposed stack is Python 3.13 and PySide6 with Qt Widgets; the first technical milestone must validate Steam and wrapper behavior before that design is treated as proven.
+1. Install the application and the host bridge as described below, then start `sim-launcher` or the AppImage.
+2. Open the **Setup Wizard**, pick a Steam game and add any companions, wrappers and environment settings you need. Save your profile. You can edit it later under **Profiles**.
+3. Open **Steam Setup** and check the bridge path. Back up your game's existing Steam Launch Options and use the review bundle to inspect the proposed settings. If you already have launch options, carry their wrapper and environment settings into your profile and review the fallback configuration; replacing the old options without doing this can change how the game runs.
+4. Copy the generated launch options into Steam: right-click the game in your Library, select **Properties**, and paste them into **Launch Options** under **General**. Sim Launcher does not change this field for you.
+5. Run **Preflight**, fix any errors, and launch from the **Session** view.
 
-Development instructions, including the Distrobox environment, are in [AGENTS.md](AGENTS.md).
+The bridge is the small program in Steam's launch options that passes your selected profile's simulator settings to the game. When there is no matching launcher request, it can use a saved fallback configuration, or pass Steam's command through if no fallback is available. Keep your original Steam options somewhere safe so you can restore them if needed.
 
-## AppImage
+After Steam has been asked to launch, a handoff does not guarantee that the game is ready. Post-launch companions start after the bridge accepts the request, so use a delay or path readiness check where appropriate. If the session state is uncertain, check Steam and the game window before choosing **End Session & Clean Up**. Automatic cleanup is available, but a wrapper or game process may exit or detach in a way that makes lifetime detection unreliable; use manual confirmation if your setup needs it.
 
-On x86_64 Linux, build the desktop AppImage with Python 3.13, its shared library and `venv` module, `curl`, and `sha256sum` installed (on Debian 13: `python3-venv` and `libpython3.13`):
+## Wrappers: getting the order right
+
+A wrapper is a program that starts another program with some extra behavior. For example, `gamemoderun` can run a game under GameMode, while `bwrap` can set up a sandbox or bind a file. Wrappers are different from companion apps: a companion runs alongside the simulator; a wrapper is part of the command used to start it.
+
+In your profile's **Wrappers** tab, add one entry per wrapper:
+
+1. Put the wrapper program name or full executable path in **Executable**. The program must be installed and accessible from the Steam launch environment.
+2. Put only that wrapper's options in **Arguments**. Separate arguments with spaces and quote paths containing spaces, for example `--ro-bind "/path with spaces/hosts" /etc/hosts`.
+3. Use the arrows to order wrappers from **outermost to innermost**. The first wrapper starts the second, the second starts the next, and the last starts Steam's game command. You do not need to add `%command%` or the game executable to the wrapper arguments; the launcher supplies the next command.
+
+For example, to run GameMode around a `taskset` CPU affinity wrapper, configure:
+
+| Order | Executable | Arguments |
+| --- | --- | --- |
+| 1 | `gamemoderun` | Leave empty |
+| 2 | `taskset` | `-c 0-3` |
+
+The resulting chain is `gamemoderun taskset -c 0-3 <Steam game command>`. Change the order when your tools require a different nesting. Check each tool's own instructions: it must accept the next command as arguments, and its options and paths need to suit your machine. Arguments are split into a list; they are not run through a shell, so shell expansion, pipes and redirects do not happen automatically. Use the **Environment** tab for environment variables rather than adding `NAME=value` as a wrapper.
+
+You can leave the wrappers list empty if you do not need any. The iRacing template provides a more involved example using `bwrap` and irFFB; select your own paths and review it before launching.
+
+## Install and build from source
+
+You need Linux, Python 3.13 with `venv` and `pip`, and a graphical desktop. From a checkout:
+
+```sh
+python3.13 -m venv .venv
+. .venv/bin/activate
+python -m pip install -e '.[desktop]'
+sim-launcher
+```
+
+Steam also needs a stable host bridge. Install it from the checkout using a host Python with `venv` and `ensurepip` available:
+
+```sh
+python3.13 tools/install_bridge.py
+```
+
+The installer prints the bridge path and does not change Steam's launch options. Re-running it installs an updated bridge. See [bridge installation and rollback](docs/steam-integration.md#host-bridge-installation) for details.
+
+### Build an AppImage
+
+On x86_64 Linux, install Python 3.13 with its shared library and `venv` module, plus `curl` and `sha256sum`, then run:
 
 ```sh
 ./tools/build_appimage.sh
 ./dist/Sim_Launcher-x86_64.AppImage
 ```
 
-For the provided Debian 13 Distrobox, run `distrobox enter lapr-debian13 -- bash -lc 'cd /path/to/sim-launcher-linux && ./tools/build_appimage.sh'`. The build creates an isolated environment under `build/`, installs pinned PySide6 and PyInstaller versions, and downloads a checksum-verified appimagetool. Set `PYTHON` to a Python 3.13 executable or `APPIMAGETOOL` to an existing executable if needed. The image is built against the build system's libraries, so compatibility with older Linux distributions is not guaranteed. If FUSE is unavailable, run the image with `--appimage-extract-and-run`.
-
-The AppImage packages the desktop launcher; Steam still needs the separately installed, stable host bridge described in [Steam integration](docs/steam-integration.md). Moving or removing the image does not install or update that bridge. AppImage packaging has not itself established live Steam, device, or simulator compatibility.
-
-Pushes to `main` also build and smoke-test the AppImage in GitHub Actions, then publish a versioned GitHub release (starting at `0.1`, bumping by `0.1` per merge/release unless explicitly overridden).
+The build creates an isolated environment, installs its pinned dependencies and downloads a checksum-verified appimagetool. Set `PYTHON` to a Python 3.13 executable or `APPIMAGETOOL` to an existing executable if needed. The AppImage still needs the separately installed host bridge. Compatibility with older distributions depends on the build system's libraries; if FUSE is unavailable, try `--appimage-extract-and-run`.
