@@ -669,3 +669,54 @@ def test_ui_header_version_environment_override(monkeypatch, tmp_path, qt_app):
 
 
 
+
+
+def test_managed_appimage_import_and_update_work_off_ui_thread(tmp_path, qt_app, monkeypatch):
+    import time
+    from sim_launcher import appimage_manager as manager
+
+    store = SteamProfileStore(tmp_path / "steam-profile.json")
+    window = MainWindow(store=store)
+    source = tmp_path / "irFFB-0.1-x86_64.AppImage"
+    source.write_bytes(b"source")
+    target = tmp_path / "irFFB.AppImage"
+    config_data = {"repo": "owner/irffb", "pattern": "irFFB-*-x86_64.AppImage", "prerelease": False, "release": "latest"}
+    configs = {}
+
+    def install(path, name):
+        assert path == source and name == "irFFB"
+        target.write_bytes(b"imported")
+        return target
+
+    monkeypatch.setattr(manager, "install_managed_appimage", install)
+    monkeypatch.setattr(manager, "save_github_config", lambda path, config: configs.update({path: config}))
+    monkeypatch.setattr(manager, "load_github_config", lambda path: configs.get(path))
+    candidate = manager.GithubUpdate(123, "irFFB-0.2-x86_64.AppImage", "v0.2", None,
+                                     "https://github.com/owner/irffb/releases/download/v0.2/file", 42, None, None)
+    monkeypatch.setattr(manager, "check_github_update", lambda path, config: candidate)
+    installed = []
+    monkeypatch.setattr(manager, "update_managed_appimage", lambda path, update: installed.append((path, update)))
+    events = []
+    window.managedAppImageFinished.connect(lambda *args: events.append(args))
+
+    def finish():
+        deadline = time.monotonic() + 5
+        while window._appimage_task is not None and time.monotonic() < deadline:
+            qt_app.processEvents()
+            time.sleep(0.005)
+        qt_app.processEvents()
+        assert window._appimage_task is None
+
+    assert window.importManagedAppImage(str(source), "irFFB", config_data)
+    finish()
+    assert events[-1][:3] == (str(target), "import", True)
+    assert window.checkManagedAppImage(str(target), config_data)
+    finish()
+    assert events[-1][2] and events[-1][4]
+    assert "v0.2" in events[-1][3]
+    assert window.updateManagedAppImage(str(target))
+    finish()
+    assert installed == [(target, candidate)]
+    assert events[-1][:3] == (str(target), "update", True)
+    assert not window.widget.errors()
+    window.close()

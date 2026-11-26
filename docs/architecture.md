@@ -17,6 +17,7 @@ Companion runner          Direct launch adapter       Steam adapter
 ```
 
 - **Profile repository:** read, validate, version and safely write profiles. Preserve unknown or invalid data for recovery; migrations need tests.
+- **Managed companion AppImages:** retain a stable executable path and an adjacent update configuration independent of the profile. Import is explicit; GitHub release checks and downloads run separately from preflight and session launch.
 - **Session controller:** manage one active session initially; record per-step results, owned processes, timeouts and errors. UI closure and controller crash behavior must be explicit and tested.
 - **Adapters:** encapsulate Steam launch requests and direct commands. Requesting a Steam launch is not proof the game started; Steam client/launcher PID lifetime is not the game lifetime.
 - **Bridge:** a stable, user-accessible executable installed on the host and invoked in Steam launch options as `"/path/to/sim-launcher-bridge" %command%`. Receive Steam's actual argument vector, obtain the intended profile's immutable per-session launch configuration, then execute the wrapper chain and command without flattening arguments into a shell string.

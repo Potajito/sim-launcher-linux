@@ -6,6 +6,7 @@ Sim Launcher gets your simulator and the other apps you use for a session going 
 
 - Create, edit and switch between profiles for different games or setups. The setup wizard can find installed Steam games, or you can enter an App ID yourself.
 - Start companion apps before or after the Steam launch handoff. Give each app its own arguments and working directory, choose whether a failure should stop startup, and optionally wait for a delay or a path to appear.
+- Import a companion AppImage to a stable managed path and configure GitHub release updates, using embedded update information when available.
 - Configure wrappers and environment variables for the simulator. You can set a variable to an empty value or explicitly unset it.
 - Run preflight checks for things like Steam, executables, paths and the bridge before launching.
 - Follow session progress and diagnostics, cancel startup, and choose which companion apps started by the launcher should be stopped during cleanup. Already-running apps are left alone.
@@ -22,6 +23,12 @@ Sim Launcher gets your simulator and the other apps you use for a session going 
 The bridge is the small program in Steam's launch options that passes your selected profile's simulator settings to the game. When there is no matching launcher request, it can use a saved fallback configuration, or pass Steam's command through if no fallback is available. Keep your original Steam options somewhere safe so you can restore them if needed.
 
 After Steam has been asked to launch, a handoff does not guarantee that the game is ready. Post-launch companions start after the bridge accepts the request, so use a delay or path readiness check where appropriate. If the session state is uncertain, check Steam and the game window before choosing **End Session & Clean Up**. Automatic cleanup is available, but a wrapper or game process may exit or detach in a way that makes lifetime detection unreliable; use manual confirmation if your setup needs it.
+
+### Companion AppImage updates
+
+Select an AppImage for a companion, then choose **Manage AppImage**. Importing copies it to a stable path under `$XDG_DATA_HOME/sim-launcher/companions` (or `~/.local/share/sim-launcher/companions`); the original stays in place. Review the detected GitHub repository and release asset pattern, or enter them manually, and save the source. The pattern uses glob syntax such as `irFFB-*-x86_64.AppImage`. When no source is configured, the managed copy can still be launched normally.
+
+Use **Check for Update**, review the proposed release, then choose **Install Update**. The previous managed file is retained for **Restore Previous**. Updates are manual, and require network access; launching the current file does not. Checks may not determine whether a manually imported file already matches the release. GitHub-provided SHA-256 digests are checked when available; a digest is not a publisher signature. AppImage process detection is best effort; close the companion before updating or restoring it, including copies started outside Sim Launcher. Importing changes the executable's location, which may affect apps that store settings beside their AppImage; review the app's own behavior before switching.
 
 ## Wrappers: getting the order right
 

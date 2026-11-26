@@ -286,6 +286,12 @@ Dialog {
                 }
             }
 
+            SimButton {
+                text: "Manage AppImage…"
+                visible: exeField.text.toLowerCase().endsWith(".appimage")
+                onClicked: managedAppImageDialog.openForPath(exeField.text, function(path) { exeField.text = path })
+            }
+
             // Auto-generated name (can be changed)
             RowLayout {
                 Layout.fillWidth: true

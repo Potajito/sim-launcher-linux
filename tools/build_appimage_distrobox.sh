@@ -1,0 +1,1 @@
+../build_appimage_distrobox.sh

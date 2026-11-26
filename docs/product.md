@@ -20,6 +20,7 @@ A game launched directly from Steam starts the companion chain when exactly one 
 - Create, edit, duplicate and delete profiles; validate paths and settings before launch.
 - Launch a Steam title or a direct command, with configured executable, arguments, working directory and environment.
 - Start companion apps before or after the simulator. Support native commands and existing Wine/script launch commands without assuming how an app is installed.
+- Optionally import companion AppImages to a stable path and check configured GitHub releases for updates.
 - Model ordered wrappers and environment separately, with a readable effective-configuration preview. Provide an explicitly advanced shell-command escape hatch if needed.
 - Wait for process start, file/device presence or a configurable delay, with a timeout and required/optional policy. Process start is not proof an application is ready.
 - Display session and step state, logs, cancellation and a stop action. Detect and avoid taking ownership of an already-running companion where possible; if ownership cannot be established, do not terminate it automatically.

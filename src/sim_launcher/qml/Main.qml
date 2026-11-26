@@ -223,6 +223,8 @@ Rectangle {
         id: configWizardDialog
     }
 
+    ManagedAppImageDialog { id: managedAppImageDialog }
+
     KnownAppsDialog {
         id: knownAppsDialog
     }

@@ -68,6 +68,24 @@ class _BridgeInstallTask(QRunnable):
             self.signals.finished.emit(False, str(exc))
 
 
+class _AppImageTaskSignals(QObject):
+    finished = Signal(object, str)
+
+
+class _AppImageTask(QRunnable):
+    def __init__(self, operation):
+        super().__init__()
+        self.operation = operation
+        self.signals = _AppImageTaskSignals()
+
+    @Slot()
+    def run(self):
+        try:
+            self.signals.finished.emit(self.operation(), "")
+        except Exception as exc:
+            self.signals.finished.emit(None, str(exc))
+
+
 def _qt_to_kdialog_filter(filter_str: str) -> str:
     if not filter_str:
         return "*"
@@ -279,6 +297,7 @@ class MainWindow(QMainWindow):
     setupPathsChanged = Signal()
     steamGamesChanged = Signal()
     bridgeInstallationChanged = Signal()
+    managedAppImageFinished = Signal(str, str, bool, str, bool)
 
     def __init__(self, store: SteamProfileStore | None = None,
                  repo: SteamProfileRepository | None = None):
@@ -313,6 +332,8 @@ class MainWindow(QMainWindow):
         self._bridge_installing = False
         self._bridge_install_status = ""
         self._bridge_install_task: _BridgeInstallTask | None = None
+        self._appimage_task = None
+        self._appimage_candidate = None
 
         # Compatibility helper widgets (for existing tests and headless headless queries)
         self.version = __version__
@@ -1342,6 +1363,10 @@ class MainWindow(QMainWindow):
     def launchSession(self) -> None:
         if self._runner.is_active:
             return
+        if self._appimage_task is not None:
+            self._status_text = "Wait for the AppImage operation to finish before launching."
+            self.statusMessageChanged.emit(self._status_text)
+            return
 
         try:
             profile = self.profile_from_fields()
@@ -1505,6 +1530,137 @@ class MainWindow(QMainWindow):
             if a is not None:
                 cleaned.append(str(a))
         return shlex.join(cleaned)
+
+    @staticmethod
+    def _appimage_config(data):
+        from .appimage_manager import GithubUpdateConfig
+        repo = str(data.get("repo", "")).strip()
+        pattern = str(data.get("pattern", "")).strip()
+        if not repo:
+            return None
+        if not pattern:
+            raise ValueError("Enter an asset pattern for the GitHub repository.")
+        return GithubUpdateConfig(repo, pattern, bool(data.get("prerelease", False)),
+                                  str(data.get("release", "latest")).strip() or "latest")
+
+    @Slot(str, result="QVariantMap")
+    def inspectManagedAppImage(self, path):
+        from .appimage_manager import inspect_appimage, is_managed_appimage, load_github_config
+        try:
+            info = inspect_appimage(Path(path))
+            managed = is_managed_appimage(Path(path))
+            config = load_github_config(Path(path)) if managed else info.embedded_github
+            name = Path(path).name
+            name = re.sub(r"(?i)\.appimage$", "", name)
+            name = re.sub(r"(?i)[-_](?:v?\d[\w.+-]*)(?:[-_](?:x86_64|amd64|aarch64|arm64))?$", "", name) or name
+            result = {"managed": managed, "name": name}
+            if config:
+                result.update(repo=config.repository, pattern=config.asset_pattern,
+                              prerelease=config.allow_prereleases, release=config.release)
+            elif not managed:
+                filename = Path(path).name
+                suggested = re.sub(r"(?i)(?<=-)(?:v?\d+(?:\.\d+)+(?:[.-]?(?:alpha|beta|rc)\d*)?)(?=[-_.])", "*", filename, count=1)
+                if suggested != filename:
+                    result["pattern"] = suggested
+            return result
+        except Exception as exc:
+            return {"error": str(exc), "managed": False}
+
+    @Slot(str, str, "QVariantMap", result=bool)
+    def importManagedAppImage(self, path, name, data):
+        from .appimage_manager import install_managed_appimage, save_github_config
+        try:
+            config = self._appimage_config(data)
+            def do_import():
+                target = install_managed_appimage(Path(path), name)
+                if config:
+                    try:
+                        save_github_config(target, config)
+                    except Exception as exc:
+                        return (target, str(exc))
+                return (target, "")
+            return self._start_appimage_task(path, "import", do_import)
+        except Exception as exc:
+            self.managedAppImageFinished.emit(path, "import", False, str(exc), False)
+            return False
+
+    @Slot(str, "QVariantMap", result=bool)
+    def saveManagedAppImageSource(self, path, data):
+        from .appimage_manager import save_github_config
+        try:
+            config = self._appimage_config(data)
+            self._appimage_candidate = None
+            return self._start_appimage_task(path, "save", lambda: save_github_config(Path(path), config))
+        except Exception as exc:
+            self.managedAppImageFinished.emit(path, "save", False, str(exc), False)
+            return False
+
+    def _start_appimage_task(self, path, kind, operation):
+        if self._appimage_task is not None or self._runner.is_active:
+            return False
+        task = _AppImageTask(operation)
+        self._appimage_task = task
+        self._appimage_task_path = path
+        self._appimage_task_kind = kind
+        task.signals.finished.connect(self._appimage_task_finished)
+        QThreadPool.globalInstance().start(task)
+        return True
+
+    @Slot(str, "QVariantMap", result=bool)
+    def checkManagedAppImage(self, path, data):
+        from .appimage_manager import check_github_update, load_github_config
+        try:
+            config = self._appimage_config(data)
+            if config is None or config != load_github_config(Path(path)):
+                raise ValueError("Save a GitHub repository and asset pattern before checking.")
+            self._appimage_candidate = None
+            return self._start_appimage_task(path, "check", lambda: check_github_update(Path(path), config))
+        except Exception as exc:
+            self.managedAppImageFinished.emit(path, "check", False, str(exc), False)
+            return False
+
+    @Slot(str, result=bool)
+    def updateManagedAppImage(self, path):
+        from .appimage_manager import update_managed_appimage
+        if not self._appimage_candidate or self._appimage_candidate[0] != path:
+            return False
+        candidate = self._appimage_candidate[1]
+        return self._start_appimage_task(path, "update", lambda: update_managed_appimage(Path(path), candidate))
+
+    @Slot(object, str)
+    def _appimage_task_finished(self, result, error):
+        path, kind = self._appimage_task_path, self._appimage_task_kind
+        self._appimage_task = None
+        available = False
+        if error:
+            message = error
+        elif kind == "import":
+            path, source_error = str(result[0]), result[1]
+            message = "Imported. Save the profile to use this path."
+            if source_error:
+                message += f" Update source was not saved: {source_error}"
+        elif kind == "save":
+            message = "Update source saved."
+        elif kind == "check":
+            if result is None or result.installed_match is True:
+                message = "The installed AppImage matches the available release."
+            else:
+                self._appimage_candidate = (path, result)
+                available = True
+                match = "Installed version could not be determined. " if result.installed_match is None else ""
+                message = f"{match}Available: {result.tag_name} — {result.asset_name} ({result.size} bytes)."
+        elif kind == "rollback":
+            self._appimage_candidate = None
+            message = "Previous AppImage restored."
+        else:
+            self._appimage_candidate = None
+            message = "Update installed. The previous version can be restored."
+        self.managedAppImageFinished.emit(path, kind, not bool(error), message, available)
+
+    @Slot(str, result=bool)
+    def rollbackManagedAppImage(self, path):
+        from .appimage_manager import rollback_managed_appimage
+        return self._start_appimage_task(path, "rollback", lambda: rollback_managed_appimage(Path(path)))
 
     @Slot(str, str, result=str)
     def browseFile(self, title: str, filter_str: str) -> str:

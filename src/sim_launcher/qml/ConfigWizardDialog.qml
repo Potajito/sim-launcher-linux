@@ -464,6 +464,12 @@ Dialog {
                         }
                     }
 
+                    SimButton {
+                        text: "Manage AppImage…"
+                        visible: wizCompBin.text.toLowerCase().endsWith(".appimage")
+                        onClicked: managedAppImageDialog.openForPath(wizCompBin.text, function(path) { wizCompBin.text = path })
+                    }
+
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 10

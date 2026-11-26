@@ -10,6 +10,17 @@ checksum=ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
 
 [[ $(uname -m) == x86_64 ]] || { echo 'Only x86_64 builds are supported.' >&2; exit 1; }
 "$python" -c 'import sys; assert sys.version_info[:2] == (3, 13), "Python 3.13 is required"'
+build_version=${SIM_LAUNCHER_BUILD_VERSION:-}
+if [[ -z $build_version ]]; then
+    command -v git >/dev/null || { echo 'Git is required to determine the release version; alternatively set SIM_LAUNCHER_BUILD_VERSION.' >&2; exit 1; }
+    build_version=$(git -C "$root" describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || true)
+    build_version=${build_version#v}
+fi
+if [[ -z $build_version ]]; then
+    echo 'No release tag found; fetch tags or set SIM_LAUNCHER_BUILD_VERSION.' >&2
+    exit 1
+fi
+[[ $build_version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "Invalid build version: $build_version" >&2; exit 1; }
 mkdir -p "$root/build" "$root/dist"
 if [[ ! -x "$venv/bin/python" ]]; then
     "$python" -m venv "$venv"
@@ -30,17 +41,6 @@ fi
 [[ -x "$appimagetool" ]] || { echo "appimagetool is not executable: $appimagetool" >&2; exit 1; }
 
 mkdir -p "$work"
-build_version=${SIM_LAUNCHER_BUILD_VERSION:-}
-if [[ -z $build_version ]]; then
-    command -v git >/dev/null || { echo 'Git is required to determine the release version; alternatively set SIM_LAUNCHER_BUILD_VERSION.' >&2; exit 1; }
-    build_version=$(git -C "$root" describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || true)
-    build_version=${build_version#v}
-fi
-if [[ -z $build_version ]]; then
-    echo 'No release tag found; fetch tags or set SIM_LAUNCHER_BUILD_VERSION.' >&2
-    exit 1
-fi
-[[ $build_version =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]] || { echo "Invalid build version: $build_version" >&2; exit 1; }
 output="$root/dist/Sim_Launcher-${build_version}-x86_64.AppImage"
 printf '%s\n' "$build_version" > "$work/_build_version.txt"
 "$venv/bin/python" -m PyInstaller --noconfirm --clean --onedir --name sim-launcher \
