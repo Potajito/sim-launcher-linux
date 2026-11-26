@@ -41,7 +41,7 @@ Item {
                     Text {
                         text: "Steam requires configuring Launch Options once per game. The bridge acts as a safe wrapper:\n" +
                               "• When launched from Sim Launcher: It atomically consumes the profile's wrappers and environment.\n" +
-                              "• When launched directly from Steam: It passes through your command unchanged with no disruption.\n" +
+                              "• When launched directly from Steam: A uniquely matching saved profile starts its companion chain.\n" +
                               "• Sim Launcher never silently alters or overwrites your Steam configuration."
                         color: "#cbd5e1"
                         font.pixelSize: 14

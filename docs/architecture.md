@@ -30,7 +30,7 @@ Proposed sequence:
 
 1. Preflight the profile and launch required preceding apps; wait for configured readiness.
 2. Create an immutable, user-private, short-lived launch request associated with the expected app ID and a unique session. Arrange a handshake and timeout, then request the Steam launch.
-3. The bridge receives Steam's command, matches and atomically consumes the valid request, reports that it was reached, applies the configured environment and executes the ordered wrapper chain. A missing, expired, cancelled or invalid request means pass through the original command unchanged.
+3. The bridge receives Steam's command, matches and atomically consumes the valid request, reports that it was reached, applies the configured environment and executes the ordered wrapper chain. Without a pending request, the bridge runs the uniquely matching saved Steam profile, including its companion steps; otherwise it uses the configured fallback or passes through the original command. An ambiguous broker delivery still aborts.
 4. Track game startup and eventual end using a method proven for the target Steam/runtime. If reliable detection is unavailable, expose an uncertain state and manual end control; do not claim success or automatically clean up based on the short-lived Steam request process.
 5. On cancellation or failure, invalidate the request and clean up only processes owned by the session according to policy.
 

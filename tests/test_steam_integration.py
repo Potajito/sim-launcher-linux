@@ -17,6 +17,7 @@ def run_bridge(socket_path, output, fallback=None):
     command.extend(["--", sys.executable, "-c", fake, str(output), "space argument", "", "$literal"])
     env = os.environ.copy()
     env.update({"SteamAppId": "266410", "REMOVE": "original",
+                "XDG_CONFIG_HOME": str(socket_path.parent / "empty-config"),
                 "PYTHONPATH": str(Path(__file__).resolve().parents[1] / "src")})
     return subprocess.run(command, env=env, capture_output=True, timeout=5)
 

@@ -13,7 +13,7 @@ Launch a simulator and its supporting applications from one profile, with minima
 5. Select the profile and press Launch. Show progress and actionable errors. Required startup failures stop the launch; optional failures can be reported while continuing.
 6. On session end or cancellation, apply the configured cleanup policy to apps started by this session. Leave pre-existing apps alone.
 
-A game launched directly from Steam should remain usable: the bridge passes its command through unchanged when no valid launcher session is waiting. It will not automatically start companion apps in that case.
+A game launched directly from Steam starts the companion chain when exactly one valid saved profile matches the Steam app ID. If no profile matches, the match is ambiguous, or profile data is invalid, the bridge uses the configured fallback or passes the command through.
 
 ## First release
 

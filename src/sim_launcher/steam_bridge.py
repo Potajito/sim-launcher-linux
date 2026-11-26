@@ -182,6 +182,12 @@ def launch(command: list[str] | tuple[str, ...], socket_path: str,
             raise ValueError("environment must contain valid string entries")
     app_id = env.get("SteamAppId")
     configuration = _request_profile(socket_path, app_id, float(timeout))
+    direct_profile = None
+    if configuration is None and exec_fn is None:
+        from .steam_direct import matching_profile
+        direct_profile = matching_profile(app_id)
+        if direct_profile is not None:
+            configuration = direct_profile.bridge_configuration()
     if configuration is None:
         configuration = selected_fallback
     effective_environment = env.copy()
@@ -194,6 +200,9 @@ def launch(command: list[str] | tuple[str, ...], socket_path: str,
                 effective_environment[key] = value
         for wrapper in reversed(configuration["wrappers"]):
             effective_command = wrapper + effective_command
+    if direct_profile is not None:
+        from .steam_direct import run
+        return run(direct_profile, effective_command, effective_environment, socket_path)
     executor = os.execvpe if exec_fn is None else exec_fn
     return executor(effective_command[0], effective_command, effective_environment)
 
@@ -209,11 +218,13 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("expected -- followed by Steam's command and arguments")
     try:
         fallback = _read_configuration_file(arguments.fallback) if arguments.fallback else None
-        launch(command[1:], arguments.socket, fallback)
+        result = launch(command[1:], arguments.socket, fallback)
+        if isinstance(result, int):
+            return result if result >= 0 else 128 - result
     except BridgeError as error:
         print(f"sim-launcher-bridge: {error}", file=sys.stderr)
         return 1
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RuntimeError) as error:
         print(f"sim-launcher-bridge: {error}", file=sys.stderr)
         return 1
     return 0
