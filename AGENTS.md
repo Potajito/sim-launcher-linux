@@ -12,6 +12,7 @@
 - The release version follows `.antigravity/rules/versioning.md`: baseline is `0.1` (`v0.1`), and every merge/release to `main` automatically bumps the version by `0.1` (e.g. `0.1` -> `0.2` -> `0.3`) unless told otherwise.
 - Overrides include commit message directives (`[version: X.Y]`, `[bump: major]`, `[bump: patch]`, `[skip release]`), pre-existing git tags on HEAD, or manual `workflow_dispatch` inputs.
 - The workflow uses the repository's `GITHUB_TOKEN` with `contents: write`; do not add long-lived credentials. Tag format is `v<MAJOR>.<MINOR>` and release title is `<MAJOR>.<MINOR>`.
+- Each release publishes the `.zsync` control file together with the AppImage. Update managers such as Gear Lever follow the `gh-releases-zsync` update information embedded in the AppImage and need that file, so keep `tools/build_appimage.sh`, `tools/appimage_release.py` and the workflow's asset list in agreement; the workflow verifies them before publishing.
 - Before each release, including pushes or merges to `main` and manual releases, update `RELEASE_NOTES.md` with a brief, user-facing list of features added and fixes since the previous release. Replace stale notes, include all changes in the release, and omit internal implementation details. The release workflow publishes this file as the GitHub release notes.
 
 ## Purpose and scope

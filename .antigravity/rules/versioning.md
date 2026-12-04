@@ -10,7 +10,7 @@ These rules govern version numbering, git tag conventions, and automated release
 - **Naming Conventions**:
   - Git tag format: `v<MAJOR>.<MINOR>` (e.g. `v0.1`, `v0.2`, `v1.0`).
   - GitHub release title: `<MAJOR>.<MINOR>` (e.g. `0.1`, `0.2`, `1.0`).
-  - GitHub release asset: `Sim_Launcher-x86_64.AppImage`.
+  - GitHub release assets: `Sim_Launcher-<version>-x86_64.AppImage` and its `.zsync` control file, published together.
 
 ## 2. Override Mechanisms ("Unless Told Otherwise")
 The automated `+0.1` bump can be overridden through any of the following mechanisms:

@@ -78,3 +78,5 @@ Select the exact profile format, IPC transport, Steam app identification and pro
 ### AppImage build
 
 An x86_64 AppImage builder is available as `tools/build_appimage.sh`; see the README for requirements and usage. It packages the desktop launcher and its Qt/QML dependencies, while the Steam bridge remains a separate stable host installation. Live Steam, simulator and device access through the AppImage are not yet verified; building the image does not complete milestone 4.
+
+The build embeds `gh-releases-zsync` update information for the checkout's GitHub releases and writes a `.zsync` control file beside the AppImage. `tools/appimage_release.py` composes the information and verifies that the AppImage, the control file and the desktop entry agree; the release workflow runs this check before publishing. The formats follow the AppImage specification and the parsing code of Gear Lever and the project's own companion updater. Gear Lever and AppImageUpdate have not been run against a live release.

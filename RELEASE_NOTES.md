@@ -1,2 +1,3 @@
-- Install or update the Steam bridge directly from the AppImage.
-- Fixed the app's displayed version and added the release number to the AppImage filename.
+- Update managers such as Gear Lever can now find and install newer releases of Sim Launcher itself. The AppImage carries update information, and each release ships the matching `.zsync` control file.
+- Manage companion AppImages: import one to a stable path, configure its GitHub release source, check for updates, install an update and restore the previous copy.
+- Releases up to 0.6 do not carry update information. Download this release once from the releases page, or add `Potajito/sim-launcher-linux` as a GitHub Releases update source in Gear Lever with the file name `Sim_Launcher-*-x86_64.AppImage`.

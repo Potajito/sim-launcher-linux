@@ -51,6 +51,12 @@ The resulting chain is `gamemoderun taskset -c 0-3 <Steam game command>`. Change
 
 You can leave the wrappers list empty if you do not need any. The iRacing template provides a more involved example using `bwrap` and irFFB; select your own paths and review it before launching.
 
+## Updating the AppImage
+
+Starting with 0.7, the AppImage carries update information, and every release publishes a `.zsync` control file beside it. Update managers that understand AppImage update information, such as Gear Lever, find the latest release of this repository on their own and can replace an installed copy with it. Tools built on the same mechanism, such as AppImageUpdate, read the same files. Update information says where to look for a new release; it is not a publisher signature.
+
+Releases 0.6 and earlier do not carry update information. Download the current release from the [releases page](https://github.com/Potajito/sim-launcher-linux/releases) and replace the old file, or, in Gear Lever, set a GitHub Releases update source for the installed AppImage with `Potajito/sim-launcher-linux` as the repository and `Sim_Launcher-*-x86_64.AppImage` as the release file name.
+
 ## Install and build from source
 
 You need Linux, Python 3.13 with `venv` and `pip`, and a graphical desktop. From a checkout:
@@ -72,11 +78,13 @@ The installer prints the bridge path and does not change Steam's launch options.
 
 ### Build an AppImage
 
-On x86_64 Linux, install Python 3.13 with its shared library and `venv` module, plus Git, `curl` and `sha256sum`, then run from a checkout with release tags available:
+On x86_64 Linux, install Python 3.13 with its shared library and `venv` module, plus Git, `curl`, `sha256sum` and `zsyncmake` (from the `zsync` package), then run from a checkout with release tags available:
 
 ```sh
 ./tools/build_appimage.sh
-./dist/Sim_Launcher-0.5-x86_64.AppImage
+./dist/Sim_Launcher-0.7-x86_64.AppImage
 ```
+
+When `zsyncmake` is installed, the build also writes `Sim_Launcher-0.7-x86_64.AppImage.zsync` beside the AppImage. This is the control file update managers compare with an installed copy, so publish it together with the AppImage. The update information inside the AppImage names the GitHub releases of the checkout's `origin` remote; set `SIM_LAUNCHER_RELEASE_REPOSITORY=owner/repository` to name another one. `python3 tools/appimage_release.py verify` checks a built AppImage, its control file and the desktop entry extracted from it with `--appimage-extract sim-launcher.desktop`; see its help for the arguments.
 
 The filename above is an example; use the version printed by the build. The build creates an isolated environment, installs its pinned dependencies and downloads a checksum-verified appimagetool. It uses the latest reachable release tag for the displayed version; fetch tags if needed, or set `SIM_LAUNCHER_BUILD_VERSION` explicitly when building without them. Set `PYTHON` to a Python 3.13 executable or `APPIMAGETOOL` to an existing executable if needed. The AppImage can install its bundled bridge to a stable location in your user account; installing or updating the bridge does not change Steam's launch options. Compatibility with older distributions depends on the build system's libraries; if FUSE is unavailable, try `--appimage-extract-and-run`.

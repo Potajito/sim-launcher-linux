@@ -23,15 +23,26 @@ if [[ "${CONTAINER_ID:-}" == "$container" ]]; then
 fi
 
 # The container may not have Git even when the host checkout does. Resolve the
-# same reachable release tag on the host, while preserving an explicit override.
+# same reachable release tag and origin remote on the host, while preserving an
+# explicit override.
 build_version=${SIM_LAUNCHER_BUILD_VERSION:-}
-if [[ -z $build_version ]] && command -v git >/dev/null 2>&1; then
-    build_version=$(git -C "$root" describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || true)
-    build_version=${build_version#v}
+origin_url=''
+if command -v git >/dev/null 2>&1; then
+    if [[ -z $build_version ]]; then
+        build_version=$(git -C "$root" describe --tags --match 'v[0-9]*' --abbrev=0 2>/dev/null || true)
+        build_version=${build_version#v}
+    fi
+    # The build derives the AppImage's update information from the origin remote.
+    origin_url=$(git -C "$root" remote get-url origin 2>/dev/null || true)
 fi
 container_env=()
 if [[ -n $build_version ]]; then
     container_env+=("SIM_LAUNCHER_BUILD_VERSION=$build_version")
+fi
+if [[ -n ${SIM_LAUNCHER_RELEASE_REPOSITORY:-} ]]; then
+    container_env+=("SIM_LAUNCHER_RELEASE_REPOSITORY=$SIM_LAUNCHER_RELEASE_REPOSITORY")
+elif [[ -n $origin_url ]]; then
+    container_env+=("SIM_LAUNCHER_ORIGIN_URL=$origin_url")
 fi
 
 if command -v distrobox >/dev/null 2>&1; then
@@ -40,9 +51,9 @@ fi
 
 if command -v podman >/dev/null 2>&1; then
     podman_env=()
-    if [[ -n $build_version ]]; then
-        podman_env+=(--env "SIM_LAUNCHER_BUILD_VERSION=$build_version")
-    fi
+    for assignment in "${container_env[@]}"; do
+        podman_env+=(--env "$assignment")
+    done
     exec podman exec --user 1000:1000 --workdir "/run/host$root" "${podman_env[@]}" "$container" "$target_script" "$@"
 fi
 

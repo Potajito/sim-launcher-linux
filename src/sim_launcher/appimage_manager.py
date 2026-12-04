@@ -187,12 +187,16 @@ def _read_elf(path: Path) -> tuple[str | None, bytes | None]:
         raise AppImageError("AppImage has a malformed ELF header") from exc
 
 
-def _parse_embedded_update(section: bytes | None) -> GithubUpdateConfig | None:
+def _update_string(section: bytes | None) -> str | None:
+    # AppImage's .upd_info currently uses a NUL-terminated ASCII string.
     if not section:
         return None
-    # AppImage's .upd_info currently uses a NUL-terminated ASCII string.
-    raw = section.split(b"\0", 1)[0].decode("ascii", errors="ignore").strip()
-    if not raw.startswith("gh-releases-zsync|"):
+    return section.split(b"\0", 1)[0].decode("ascii", errors="ignore").strip() or None
+
+
+def _parse_embedded_update(section: bytes | None) -> GithubUpdateConfig | None:
+    raw = _update_string(section)
+    if not raw or not raw.startswith("gh-releases-zsync|"):
         return None
     fields = raw.split("|")
     if len(fields) != 5:
@@ -220,6 +224,15 @@ def inspect_appimage(path: str | os.PathLike[str]) -> AppImageInspection:
     _validate_appimage_format(image)
     architecture, update_section = _read_elf(image)
     return AppImageInspection(image, architecture, _parse_embedded_update(update_section))
+
+
+def embedded_update_information(path: str | os.PathLike[str]) -> str | None:
+    """The raw update information string in an AppImage's ``.upd_info`` section."""
+    image = Path(path).expanduser().resolve(strict=True)
+    if not image.is_file():
+        raise AppImageError("AppImage path is not a regular file")
+    _validate_appimage_format(image)
+    return _update_string(_read_elf(image)[1])
 
 
 def _validate_appimage_format(path: Path) -> None:
