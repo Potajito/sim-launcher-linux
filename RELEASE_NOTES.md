@@ -1,3 +1,5 @@
-- Update managers such as Gear Lever can now find and install newer releases of Sim Launcher itself. The AppImage carries update information, and each release ships the matching `.zsync` control file.
-- Manage companion AppImages: import one to a stable path, configure its GitHub release source, check for updates, install an update and restore the previous copy.
-- Releases up to 0.6 do not carry update information. Download this release once from the releases page, or add `Potajito/sim-launcher-linux` as a GitHub Releases update source in Gear Lever with the file name `Sim_Launcher-*-x86_64.AppImage`.
+- Picking an AppImage for a companion now imports it automatically: the file is copied to a stable managed path, made executable and used from there, and the original stays in place. The GitHub release source embedded in the AppImage is saved as is.
+- When an imported AppImage carries no GitHub update information, the AppImage manager opens for the imported copy so a release source can be added or left blank.
+- Companion names come from the AppImage file name without version and architecture, so `irFFB-0.3-x86_64(2).AppImage` becomes `irFFB`.
+- Fixed companion AppImage update checks failing with "GitHub request failed: [SSL: CERTIFICATE_VERIFY_FAILED]" on systems where the bundled OpenSSL cannot find the system certificates.
+- Selecting the same AppImage file again reuses its managed copy instead of reporting that it already exists.

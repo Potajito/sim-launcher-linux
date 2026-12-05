@@ -22,6 +22,9 @@ Dialog {
     property string targetList: "before" // "before" or "after"
     property string lastAutoName: ""
     property var ctrl: null
+    property string adoptSource: ""
+    property bool adopting: false
+    property string appImageNote: ""
 
     function formatArgs(argList) {
         if (!argList || argList.length === 0) return ""
@@ -42,6 +45,31 @@ Dialog {
     property alias required: reqCheck.checked
     property alias stopOnEnd: stopCheck.checked
     property alias existingPath: existingPathField.text
+
+    function setExecutable(path) {
+        exeField.text = path
+        if (controller && (nameField.text === "" || nameField.text === root.lastAutoName)) {
+            var derived = controller.deriveCompanionName(path)
+            nameField.text = derived
+            root.lastAutoName = derived
+        }
+    }
+
+    // Selecting an AppImage imports a managed copy with a stable path; the
+    // original file stays in place. Files that are already managed are used as is.
+    function adoptAppImage(path) {
+        root.appImageNote = ""
+        if (path.toLowerCase().endsWith(".appimage") && controller.adoptAppImage(path)) {
+            root.adoptSource = path
+            root.adopting = true
+        }
+    }
+
+    function describeManaged(path) {
+        var info = controller.inspectManagedAppImage(path)
+        return info.repo ? "Imported to a managed path. Updates from GitHub are configured."
+                         : "Imported to a managed path. No GitHub update source is set."
+    }
 
     function openForAdd(target) {
         isEdit = false
@@ -145,6 +173,7 @@ Dialog {
                 text: root.isEdit ? "Save Changes" : "Add Companion"
                 variant: "primary"
                 implicitHeight: 36
+                enabled: !root.adopting
                 onClicked: root.accept()
             }
         }
@@ -252,12 +281,8 @@ Dialog {
                                         }
                                     }
                                 } else {
-                                    exeField.text = p
-                                    if (nameField.text === "" || nameField.text === root.lastAutoName) {
-                                        var derived = controller.deriveCompanionName(p)
-                                        nameField.text = derived
-                                        root.lastAutoName = derived
-                                    }
+                                    root.setExecutable(p)
+                                    root.adoptAppImage(p)
                                 }
                             }
                         }
@@ -290,6 +315,15 @@ Dialog {
                 text: "Manage AppImage…"
                 visible: exeField.text.toLowerCase().endsWith(".appimage")
                 onClicked: managedAppImageDialog.openForPath(exeField.text, function(path) { exeField.text = path })
+            }
+
+            Text {
+                visible: root.appImageNote !== ""
+                text: root.appImageNote
+                color: root.adopting ? "#cbd5e1" : "#94a3b8"
+                font.pixelSize: 13
+                wrapMode: Text.WordWrap
+                Layout.fillWidth: true
             }
 
             // Auto-generated name (can be changed)
@@ -526,6 +560,28 @@ Dialog {
                         leftPadding: stopCheck.indicator.width + 8
                     }
                 }
+            }
+        }
+    }
+
+    Connections {
+        target: controller
+        function onAppImageAdopted(source, managedPath, ok, message, needsSource) {
+            if (!root.visible || source !== root.adoptSource) return
+            root.adopting = false
+            root.appImageNote = message
+            if (!ok) return
+            root.setExecutable(managedPath)
+            if (needsSource && typeof managedAppImageDialog !== "undefined" && managedAppImageDialog) {
+                managedAppImageDialog.openForPath(managedPath, function(path) { root.setExecutable(path) })
+            }
+        }
+    }
+    Connections {
+        target: typeof managedAppImageDialog !== "undefined" && managedAppImageDialog ? managedAppImageDialog : null
+        function onClosed() {
+            if (root.visible && exeField.text.toLowerCase().endsWith(".appimage") && root.appImageNote !== "") {
+                root.appImageNote = root.describeManaged(exeField.text)
             }
         }
     }

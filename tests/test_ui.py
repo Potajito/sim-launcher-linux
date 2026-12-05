@@ -720,3 +720,185 @@ def test_managed_appimage_import_and_update_work_off_ui_thread(tmp_path, qt_app,
     assert events[-1][:3] == (str(target), "update", True)
     assert not window.widget.errors()
     window.close()
+
+
+def test_adopt_appimage_manages_selected_file_and_enables_embedded_updates(tmp_path, qt_app, monkeypatch):
+    import time
+    from appimage_fixture import make_appimage
+    from sim_launcher import appimage_manager as manager
+
+    store = SteamProfileStore(tmp_path / "steam-profile.json")
+    window = MainWindow(store=store)
+    managed_dir = tmp_path / "managed"
+    monkeypatch.setattr(manager, "_default_managed_dir", lambda: managed_dir)
+    events = []
+    window.appImageAdopted.connect(lambda *args: events.append(args))
+
+    def finish():
+        deadline = time.monotonic() + 5
+        while window._appimage_task is not None and time.monotonic() < deadline:
+            qt_app.processEvents()
+            time.sleep(0.005)
+        qt_app.processEvents()
+        assert window._appimage_task is None
+        assert window.widget.errors() == []
+
+    assert window.deriveCompanionName("/home/user/Downloads/irFFB-0.3-x86_64(2).AppImage") == "irFFB"
+    assert window.deriveCompanionName("/home/user/Downloads/SimHub.AppImage") == "SimHub"
+    assert window.deriveCompanionName("/opt/tools/CrewChiefV4.exe") == "CrewChiefV4"
+
+    assert not window.adoptAppImage(str(tmp_path / "tool.sh"))
+    plain = tmp_path / "plain.AppImage"
+    plain.write_bytes(b"not an appimage")
+    assert window.adoptAppImage(str(plain))
+    finish()
+    assert events[-1][2] is False and events[-1][4] is False
+    assert "not an ELF AppImage" in events[-1][3]
+    assert not managed_dir.exists()
+
+    with_source = make_appimage(
+        tmp_path / "irFFB-0.3-x86_64(2).AppImage",
+        "gh-releases-zsync|owner|irffb|latest|irFFB-*-x86_64.AppImage.zsync",
+    )
+    assert window.adoptAppImage(str(with_source))
+    finish()
+    source, managed, ok, message, needs_source = events[-1]
+    assert (source, ok, needs_source) == (str(with_source.resolve()), True, False)
+    assert managed == str(managed_dir / "irFFB.AppImage")
+    assert Path(managed).read_bytes() == with_source.read_bytes()
+    assert os.access(managed, os.X_OK)
+    assert manager.load_github_config(managed) == manager.GithubUpdateConfig(
+        "owner/irffb", "irFFB-*-x86_64.AppImage", False, "latest"
+    )
+    info = window.inspectManagedAppImage(managed)
+    assert info["managed"] and info["name"] == "irFFB" and info["repo"] == "owner/irffb"
+
+    # Selecting the same file again, or the managed copy itself, keeps the stable path.
+    assert window.adoptAppImage(str(with_source))
+    finish()
+    assert events[-1][1] == managed and events[-1][2]
+    assert not window.adoptAppImage(managed)
+    finish()
+
+    without_source = make_appimage(tmp_path / "SimHub-2.0.11-linux-x86_64.AppImage")
+    assert window.adoptAppImage(str(without_source))
+    finish()
+    assert events[-1][1] == str(managed_dir / "SimHub.AppImage")
+    assert events[-1][4] is True and "No GitHub update source" in events[-1][3]
+    assert manager.load_github_config(events[-1][1]) is None
+
+    (tmp_path / "elsewhere").mkdir()
+    different_build = make_appimage(
+        tmp_path / "elsewhere" / "irFFB-0.4-x86_64.AppImage",
+        "gh-releases-zsync|owner|irffb|latest|irFFB-0.4-x86_64.AppImage",
+    )
+    assert window.adoptAppImage(str(different_build))
+    finish()
+    assert events[-1][2] is False and "Manage AppImage" in events[-1][3]
+    assert Path(managed).read_bytes() == with_source.read_bytes()
+
+    window._appimage_task = object()
+    assert not window.adoptAppImage(str(different_build))
+    assert events[-1][2] is False and "Wait for the running session" in events[-1][3]
+    window._appimage_task = None
+    window.close()
+
+
+def _qml_object_with_property(root, name):
+    """The QML-declared object, ``root`` included, that has a property ``name``."""
+    if root.metaObject().indexOfProperty(name) >= 0:
+        return root
+    for child in root.children():
+        found = _qml_object_with_property(child, name)
+        if found is not None:
+            return found
+    return None
+
+
+def test_companion_dialog_and_wizard_adopt_selected_appimages(tmp_path, qt_app, monkeypatch):
+    import time
+    from appimage_fixture import make_appimage
+    from sim_launcher import appimage_manager as manager
+
+    repo = SteamProfileRepository(profiles_dir=tmp_path / "profiles")
+    window = MainWindow(store=repo.legacy_store, repo=repo)
+    managed_dir = tmp_path / "managed"
+    monkeypatch.setattr(manager, "_default_managed_dir", lambda: managed_dir)
+    assert not window.widget.errors()
+
+    def pump():
+        for _ in range(5):
+            qt_app.processEvents()
+            time.sleep(0.005)
+        assert window.widget.errors() == []
+
+    root = window.widget.rootObject()
+    managed_dialog = _qml_object_with_property(root, "onPathSelected")
+    wizard = _qml_object_with_property(root, "lastAutoCompanionName")
+    companion = _qml_object_with_property(root, "lastAutoName")
+    wizard_binary = next(
+        child for child in wizard.findChildren(QObject)
+        if child.property("placeholderText") == "Executable, AppImage, .desktop, or Flatpak command"
+    )
+
+    def select(dialog, path):
+        """Run what the Browse button runs for a picked file; return whether an import ran."""
+        dialog.adoptAppImage(str(path))
+        ran = bool(dialog.property("adopting"))
+        deadline = time.monotonic() + 5
+        while dialog.property("adopting") and time.monotonic() < deadline:
+            pump()
+        assert not dialog.property("adopting")
+        return ran
+
+    def fields(dialog):
+        if dialog is companion:
+            return companion.property("executable"), companion.property("stepName")
+        return wizard_binary.property("text"), None
+
+    for dialog in (companion, wizard):
+        if dialog is companion:
+            companion.openForAdd("before")
+        else:
+            wizard.openWizard()
+        pump()
+        assert dialog.property("visible")
+        assert not select(dialog, managed_dir / "missing.AppImage")
+
+        with_source = make_appimage(
+            tmp_path / "irFFB-0.3-x86_64(2).AppImage",
+            "gh-releases-zsync|owner|irffb|latest|irFFB-*-x86_64.AppImage.zsync",
+        )
+        assert select(dialog, with_source)
+        executable, name = fields(dialog)
+        assert executable == str(managed_dir / "irFFB.AppImage")
+        if dialog is companion:
+            assert name == "irFFB"
+        assert dialog.property("appImageNote").endswith("Updates from GitHub are configured.")
+        assert not managed_dialog.property("visible")
+
+        without_source = make_appimage(tmp_path / "SimHub-2.0.11-linux-x86_64.AppImage")
+        assert select(dialog, without_source)
+        assert fields(dialog)[0] == str(managed_dir / "SimHub.AppImage")
+        # Without an embedded source the manager opens so the user can add one.
+        assert managed_dialog.property("visible")
+        managed_dialog.close()
+        pump()
+
+        plain = tmp_path / "plain.AppImage"
+        plain.write_bytes(b"not an appimage")
+        assert select(dialog, plain)
+        assert "not an ELF AppImage" in dialog.property("appImageNote")
+        assert fields(dialog)[0] == str(managed_dir / "SimHub.AppImage")
+        assert not managed_dialog.property("visible")
+
+        # A file that is already managed is used as is, without another copy.
+        assert not select(dialog, managed_dir / "irFFB.AppImage")
+        dialog.close()
+        pump()
+
+    assert sorted(path.name for path in managed_dir.iterdir()) == [
+        "SimHub.AppImage", "SimHub.AppImage.sim-launcher.json",
+        "irFFB.AppImage", "irFFB.AppImage.sim-launcher.json",
+    ]
+    window.close()

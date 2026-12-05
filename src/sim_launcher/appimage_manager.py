@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import ssl
 import stat
 import struct
 import tempfile
@@ -36,6 +37,16 @@ _ALLOWED_ASSET_HOSTS = {
     "release-assets.githubusercontent.com",
 }
 _REPOSITORY_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+# The AppImage bundles its own OpenSSL, whose compiled-in trust directory may
+# not exist on the host. Load the usual system trust locations explicitly.
+_CA_LOCATIONS = (
+    "/etc/ssl/certs/ca-certificates.crt",  # Debian, Ubuntu
+    "/etc/pki/tls/certs/ca-bundle.crt",  # Fedora, RHEL, Arch
+    "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",  # Fedora, RHEL
+    "/etc/ssl/cert.pem",  # Fedora, openSUSE
+    "/etc/ssl/certs",
+    "/etc/pki/tls/certs",
+)
 _ARCH_ALIASES = {
     "x86_64": {"x86_64", "amd64"},
     "aarch64": {"aarch64", "arm64"},
@@ -104,6 +115,44 @@ def _default_managed_dir() -> Path:
     else:
         base = Path.home() / ".local" / "share"
     return base / "sim-launcher" / "companions"
+
+
+def _ssl_context() -> ssl.SSLContext:
+    """A client TLS context that also trusts the system CA bundle explicitly.
+
+    ``create_default_context`` alone relies on the OpenSSL default paths, which
+    inside the AppImage point at a directory that does not exist on most
+    distributions. ``SSL_CERT_FILE`` and ``SSL_CERT_DIR`` keep precedence.
+    """
+    context = ssl.create_default_context()
+    for location in _CA_LOCATIONS:
+        try:
+            if os.path.isdir(location):
+                context.load_verify_locations(capath=location)
+            elif os.path.isfile(location):
+                context.load_verify_locations(cafile=location)
+        except (OSError, ssl.SSLError):
+            continue
+    return context
+
+
+def _open(request: urllib.request.Request, handler: type[urllib.request.HTTPRedirectHandler]):
+    opener = urllib.request.build_opener(
+        handler(), urllib.request.HTTPSHandler(context=_ssl_context())
+    )
+    return opener.open(request, timeout=REQUEST_TIMEOUT)
+
+
+def _request_error(action: str, exc: Exception) -> AppImageError:
+    reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return AppImageError(
+            f"{action} failed: the system could not verify GitHub's TLS certificate. "
+            "Check the system CA certificates or SSL_CERT_FILE."
+        )
+    if isinstance(reason, ssl.SSLError):
+        return AppImageError(f"{action} failed: TLS error {reason.reason or reason}")
+    return AppImageError(f"{action} failed: {exc}")
 
 
 def _marker_path(path: Path) -> Path:
@@ -263,6 +312,37 @@ def _safe_name(name: str) -> str:
     return f"{name}.AppImage"
 
 
+_ARCH_TOKENS = {"x86_64", "x86", "amd64", "aarch64", "arm64", "armhf", "armv7", "i386", "i686", "riscv64",
+                "linux", "gnu"}
+
+
+def suggest_appimage_name(filename: str) -> str:
+    """A short companion name for an AppImage filename.
+
+    ``irFFB-0.3-x86_64(2).AppImage`` becomes ``irFFB``. Download copies,
+    architecture, platform and trailing version tokens are removed; the result
+    keeps the characters the managed filename allows.
+    """
+    stem = Path(filename).name
+    if stem.lower().endswith(".appimage"):
+        stem = stem[: -len(".appimage")]
+    # Browser download copies: "name(2).AppImage", "name (1).AppImage".
+    stem = re.sub(r"(?i)(\s*\(\d+\))+$", "", stem)
+    suffixes = (
+        rf"(?:{('|'.join(sorted(_ARCH_TOKENS)))}|copy)",  # x86_64, linux, "copy"
+        r"\d+(?:\.\d+)*[-_.]?(?:alpha|beta|rc|pre|dev|nightly)\d*",  # 1.2.3-beta
+        r"v?\d[\w.]*",  # 0.3, v2, 2026-12-05 (one token at a time)
+    )
+    while True:
+        trimmed = stem
+        for suffix in suffixes:
+            trimmed = re.sub(rf"(?i)(?:^|[-_. ]){suffix}$", "", trimmed)
+        if trimmed == stem:
+            break
+        stem = trimmed
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", stem).strip(".-_") or "AppImage"
+
+
 def _atomic_json(path: Path, data: dict[str, Any], *, exclusive: bool = False) -> None:
     path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     fd, temp_name = tempfile.mkstemp(prefix=f".{path.name}.", suffix=".tmp", dir=path.parent)
@@ -326,6 +406,8 @@ def install_managed_appimage(
     target = target_dir / _safe_name(name)
     marker = _marker_path(target)
     if target.exists() or target.is_symlink() or marker.exists() or marker.is_symlink():
+        if _same_image(source_path, source_stat, target):
+            return target
         raise FileExistsError(f"managed AppImage already exists: {target}")
     temp = _copy_to_temp(source_path, target_dir)
     marker_created = False
@@ -360,6 +442,19 @@ def install_managed_appimage(
                 pass
         temp.unlink(missing_ok=True)
         raise
+
+
+def _same_image(source: Path, source_stat: os.stat_result, target: Path) -> bool:
+    """Whether ``target`` is an intact managed copy of the same bytes as ``source``."""
+    try:
+        if not target.is_file() or target.is_symlink() or _read_marker(target) is None:
+            return False
+        target_stat = target.stat()
+        if (target_stat.st_dev, target_stat.st_ino) == (source_stat.st_dev, source_stat.st_ino):
+            return True
+        return target_stat.st_size == source_stat.st_size and _sha256(source) == _sha256(target)
+    except (OSError, AppImageError):
+        return False
 
 
 def _read_marker(path: Path) -> dict[str, Any] | None:
@@ -470,8 +565,7 @@ def _request_json(url: str) -> Any:
         "X-GitHub-Api-Version": "2022-11-28",
     })
     try:
-        opener = urllib.request.build_opener(_ApiRedirectHandler())
-        with opener.open(request, timeout=REQUEST_TIMEOUT) as response:
+        with _open(request, _ApiRedirectHandler) as response:
             payload = response.read(MAX_API_BYTES + 1)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
@@ -480,7 +574,7 @@ def _request_json(url: str) -> Any:
             raise AppImageError("GitHub API rate limit reached; try again later") from exc
         raise AppImageError(f"GitHub request failed with HTTP {exc.code}") from exc
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise AppImageError(f"GitHub request failed: {exc}") from exc
+        raise _request_error("GitHub request", exc) from exc
     if len(payload) > MAX_API_BYTES:
         raise AppImageError("GitHub API response exceeded the size limit")
     try:
@@ -657,11 +751,10 @@ def _download_asset(
     if parsed.scheme != "https" or parsed.hostname != "github.com":
         raise AppImageError("refusing an untrusted AppImage download URL")
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    opener = urllib.request.build_opener(_SafeRedirectHandler())
     digest = hashlib.sha256()
     written = 0
     try:
-        with opener.open(request, timeout=REQUEST_TIMEOUT) as response:
+        with _open(request, _SafeRedirectHandler) as response:
             while True:
                 block = response.read(1024 * 1024)
                 if not block:
@@ -678,7 +771,7 @@ def _download_asset(
     except AppImageError:
         raise
     except (urllib.error.URLError, TimeoutError, OSError) as exc:
-        raise AppImageError(f"AppImage download failed: {exc}") from exc
+        raise _request_error("AppImage download", exc) from exc
     if expected_size and written != expected_size:
         raise AppImageError("download size did not match GitHub's advertised asset size")
     if expected_digest and digest.hexdigest() != expected_digest.removeprefix("sha256:").lower():

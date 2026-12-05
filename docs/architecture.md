@@ -17,7 +17,7 @@ Companion runner          Direct launch adapter       Steam adapter
 ```
 
 - **Profile repository:** read, validate, version and safely write profiles. Preserve unknown or invalid data for recovery; migrations need tests.
-- **Managed companion AppImages:** retain a stable executable path and an adjacent update configuration independent of the profile. Import is explicit; GitHub release checks and downloads run separately from preflight and session launch.
+- **Managed companion AppImages:** retain a stable executable path and an adjacent update configuration independent of the profile. Picking an AppImage in a file browser imports it automatically and saves the embedded GitHub update source; an AppImage without one leaves the source for the user to set in the manager. GitHub release checks and downloads run separately from preflight and session launch, and load the system CA bundle explicitly because the bundled OpenSSL's default trust directory is not present on every distribution.
 - **AppImage release metadata:** the AppImage names its GitHub releases through embedded update information and a desktop entry key, and each release ships a `.zsync` control file whose SHA-1 update managers compare with the installed file. `tools/appimage_release.py` composes and verifies them.
 - **Session controller:** manage one active session initially; record per-step results, owned processes, timeouts and errors. UI closure and controller crash behavior must be explicit and tested.
 - **Adapters:** encapsulate Steam launch requests and direct commands. Requesting a Steam launch is not proof the game started; Steam client/launcher PID lifetime is not the game lifetime.

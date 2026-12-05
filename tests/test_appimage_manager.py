@@ -1,5 +1,8 @@
+import json
 import os
 from pathlib import Path
+import urllib.error
+import urllib.request
 
 import pytest
 
@@ -54,8 +57,13 @@ def test_import_uses_stable_name_and_creates_empty_source_marker(tmp_path):
     assert manager.is_managed_appimage(target)
     assert manager.load_github_config(target) is None
     assert manager._marker_path(target).exists()
+    # The same file selected again resolves to the existing managed copy.
+    assert manager.install_managed_appimage(source, "irFFB", managed_dir) == target
     with pytest.raises(FileExistsError):
-        manager.install_managed_appimage(source, "irFFB", managed_dir)
+        manager.install_managed_appimage(
+            make_appimage(tmp_path / "newer.AppImage", "gh-releases-zsync|owner|repo|latest|*.AppImage"),
+            "irFFB", managed_dir
+        )
 
 
 def test_import_does_not_replace_target_created_after_precheck(tmp_path, monkeypatch):
@@ -200,3 +208,117 @@ def test_changing_github_source_clears_old_asset_identity(tmp_path):
     refreshed = manager._read_marker(target)
     assert refreshed["installed_asset_id"] is None
     assert refreshed["installed_tag"] is None
+
+
+def test_suggested_name_drops_version_architecture_and_download_copy_suffix():
+    cases = {
+        "irFFB-0.3-x86_64(2).AppImage": "irFFB",
+        "SimHub (1).AppImage": "SimHub",
+        "SimHub-2.0.11-linux-x86_64.AppImage": "SimHub",
+        "TradeSim-1.2.3-beta-linux.AppImage": "TradeSim",
+        "Sim_Launcher-0.7-x86_64.AppImage": "Sim_Launcher",
+        "JoyToKey.AppImage": "JoyToKey",
+        "CrewChiefV4.AppImage": "CrewChiefV4",
+        "x86_64.AppImage": "AppImage",
+    }
+    for filename, expected in cases.items():
+        assert manager.suggest_appimage_name(filename) == expected
+
+
+def test_import_of_non_executable_source_is_executable_and_lets_same_file_be_adopted_again(tmp_path):
+    source = make_appimage(tmp_path / "irFFB-0.3-x86_64(2).AppImage")
+    source.chmod(0o644)
+    managed_dir = tmp_path / "managed"
+
+    target = manager.install_managed_appimage(source, manager.suggest_appimage_name(source.name), managed_dir)
+    again = manager.install_managed_appimage(source, "irFFB", managed_dir)
+
+    assert target == managed_dir / "irFFB.AppImage"
+    assert again == target
+    assert os.access(target, os.X_OK)
+    assert not os.access(source, os.X_OK)
+    assert target.stat().st_mode & 0o022 == 0
+
+    other = make_appimage(tmp_path / "other.AppImage", "gh-releases-zsync|owner|repo|latest|*.AppImage")
+    with pytest.raises(FileExistsError):
+        manager.install_managed_appimage(other, "irFFB", managed_dir)
+    assert target.read_bytes() == source.read_bytes()
+
+
+@pytest.mark.parametrize("embedded", [True, False])
+def test_requests_trust_system_ca_bundle_when_openssl_default_paths_are_missing(tmp_path, monkeypatch, embedded):
+    import http.server
+    import shutil
+    import ssl
+    import subprocess
+    import threading
+
+    openssl = shutil.which("openssl")
+    if openssl is None:
+        pytest.skip("openssl is required for the local TLS server")
+    certificate, key = tmp_path / "ca.pem", tmp_path / "ca.key"
+    subprocess.run(
+        [openssl, "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", str(key),
+         "-out", str(certificate), "-days", "2", "-subj", "/CN=127.0.0.1",
+         "-addext", "subjectAltName=IP:127.0.0.1"],
+        check=True, capture_output=True, timeout=60,
+    )
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            body = b'{"ok": true}'
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *_args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    server_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server_context.load_cert_chain(certificate, key)
+    server.socket = server_context.wrap_socket(server.socket, server_side=True)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    def context_without_trusted_certificates():
+        # What create_default_context yields when OpenSSL's default trust
+        # directory does not exist on the host.
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname = True
+        context.verify_mode = ssl.CERT_REQUIRED
+        assert context.get_ca_certs() == []
+        return context
+
+    monkeypatch.setattr(manager, "_CA_LOCATIONS", (str(certificate),) if embedded else ())
+    monkeypatch.setattr(ssl, "create_default_context", context_without_trusted_certificates)
+    try:
+        if embedded:
+            with manager._open(urllib.request.Request(f"https://127.0.0.1:{server.server_port}/"),
+                               manager._SafeRedirectHandler) as response:
+                assert json.loads(response.read()) == {"ok": True}
+        else:
+            with pytest.raises(urllib.error.URLError) as excinfo:
+                manager._open(urllib.request.Request(f"https://127.0.0.1:{server.server_port}/"),
+                              manager._SafeRedirectHandler)
+            message = str(manager._request_error("GitHub request", excinfo.value))
+            assert "could not verify GitHub's TLS certificate" in message
+            assert "CERTIFICATE_VERIFY_FAILED" not in message
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+def test_request_json_reports_certificate_failures_with_guidance(monkeypatch):
+    import ssl
+    import urllib.error
+    import urllib.request
+
+    def refuse(_request, timeout):
+        raise urllib.error.URLError(ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED]"))
+
+    monkeypatch.setattr(manager, "_open", refuse)
+    with pytest.raises(manager.AppImageError, match="could not verify GitHub's TLS certificate"):
+        manager._request_json(f"{manager.GITHUB_API}/repos/owner/repo/releases/latest")

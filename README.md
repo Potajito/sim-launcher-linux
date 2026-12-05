@@ -6,7 +6,7 @@ Sim Launcher gets your simulator and the other apps you use for a session going 
 
 - Create, edit and switch between profiles for different games or setups. The setup wizard can find installed Steam games, or you can enter an App ID yourself.
 - Start companion apps before or after the Steam launch handoff. Give each app its own arguments and working directory, choose whether a failure should stop startup, and optionally wait for a delay or a path to appear.
-- Import a companion AppImage to a stable managed path and configure GitHub release updates, using embedded update information when available.
+- Selecting a companion AppImage imports it to a stable managed path and configures GitHub release updates from its embedded update information; when there is none, the AppImage manager opens so you can add a source.
 - Configure wrappers and environment variables for the simulator. You can set a variable to an empty value or explicitly unset it.
 - Run preflight checks for things like Steam, executables, paths and the bridge before launching.
 - Follow session progress and diagnostics, cancel startup, and choose which companion apps started by the launcher should be stopped during cleanup. Already-running apps are left alone.
@@ -26,7 +26,7 @@ After Steam has been asked to launch, a handoff does not guarantee that the game
 
 ### Companion AppImage updates
 
-Select an AppImage for a companion, then choose **Manage AppImage**. Importing copies it to a stable path under `$XDG_DATA_HOME/sim-launcher/companions` (or `~/.local/share/sim-launcher/companions`); the original stays in place. Review the detected GitHub repository and release asset pattern, or enter them manually, and save the source. The pattern uses glob syntax such as `irFFB-*-x86_64.AppImage`. When no source is configured, the managed copy can still be launched normally.
+When you browse for a companion and pick an AppImage, Sim Launcher imports it automatically: it copies the file to a stable path under `$XDG_DATA_HOME/sim-launcher/companions` (or `~/.local/share/sim-launcher/companions`), makes the copy executable and uses that path for the companion; the original stays in place. The companion name comes from the file name without version and architecture, so `irFFB-0.3-x86_64(2).AppImage` becomes `irFFB`. When the AppImage embeds GitHub update information, that release source is saved as is. When it does not, **Manage AppImage** opens for the imported copy: review the suggested release asset pattern or enter the GitHub repository and pattern manually, then save the source, or leave it blank. Typing an AppImage path by hand does not import it; choose **Manage AppImage** there to do so. The pattern uses glob syntax such as `irFFB-*-x86_64.AppImage`. When no source is configured, the managed copy can still be launched normally.
 
 Use **Check for Update**, review the proposed release, then choose **Install Update**. The previous managed file is retained for **Restore Previous**. Updates are manual, and require network access; launching the current file does not. Checks may not determine whether a manually imported file already matches the release. GitHub-provided SHA-256 digests are checked when available; a digest is not a publisher signature. AppImage process detection is best effort; close the companion before updating or restoring it, including copies started outside Sim Launcher. Importing changes the executable's location, which may affect apps that store settings beside their AppImage; review the app's own behavior before switching.
 
@@ -82,9 +82,9 @@ On x86_64 Linux, install Python 3.13 with its shared library and `venv` module, 
 
 ```sh
 ./tools/build_appimage.sh
-./dist/Sim_Launcher-0.7-x86_64.AppImage
+./dist/Sim_Launcher-0.8-x86_64.AppImage
 ```
 
-When `zsyncmake` is installed, the build also writes `Sim_Launcher-0.7-x86_64.AppImage.zsync` beside the AppImage. This is the control file update managers compare with an installed copy, so publish it together with the AppImage. The update information inside the AppImage names the GitHub releases of the checkout's `origin` remote; set `SIM_LAUNCHER_RELEASE_REPOSITORY=owner/repository` to name another one. `python3 tools/appimage_release.py verify` checks a built AppImage, its control file and the desktop entry extracted from it with `--appimage-extract sim-launcher.desktop`; see its help for the arguments.
+When `zsyncmake` is installed, the build also writes `Sim_Launcher-0.8-x86_64.AppImage.zsync` beside the AppImage. This is the control file update managers compare with an installed copy, so publish it together with the AppImage. The update information inside the AppImage names the GitHub releases of the checkout's `origin` remote; set `SIM_LAUNCHER_RELEASE_REPOSITORY=owner/repository` to name another one. `python3 tools/appimage_release.py verify` checks a built AppImage, its control file and the desktop entry extracted from it with `--appimage-extract sim-launcher.desktop`; see its help for the arguments.
 
 The filename above is an example; use the version printed by the build. The build creates an isolated environment, installs its pinned dependencies and downloads a checksum-verified appimagetool. It uses the latest reachable release tag for the displayed version; fetch tags if needed, or set `SIM_LAUNCHER_BUILD_VERSION` explicitly when building without them. Set `PYTHON` to a Python 3.13 executable or `APPIMAGETOOL` to an existing executable if needed. The AppImage can install its bundled bridge to a stable location in your user account; installing or updating the bridge does not change Steam's launch options. Compatibility with older distributions depends on the build system's libraries; if FUSE is unavailable, try `--appimage-extract-and-run`.

@@ -33,6 +33,34 @@ Dialog {
 
     // Helper for auto-derived companion name
     property string lastAutoCompanionName: ""
+    property string adoptSource: ""
+    property bool adopting: false
+    property string appImageNote: ""
+
+    function setCompanionBinary(path) {
+        wizCompBin.text = path
+        if (typeof controller !== "undefined" && controller && (wizCompName.text === "" || wizCompName.text === root.lastAutoCompanionName)) {
+            var derived = controller.deriveCompanionName(path)
+            wizCompName.text = derived
+            root.lastAutoCompanionName = derived
+        }
+    }
+
+    // Selecting an AppImage imports a managed copy with a stable path; the
+    // original file stays in place. Files that are already managed are used as is.
+    function adoptAppImage(path) {
+        root.appImageNote = ""
+        if (typeof controller !== "undefined" && controller && path.toLowerCase().endsWith(".appimage") && controller.adoptAppImage(path)) {
+            root.adoptSource = path
+            root.adopting = true
+        }
+    }
+
+    function describeManaged(path) {
+        var info = controller.inspectManagedAppImage(path)
+        return info.repo ? "Imported to a managed path. Updates from GitHub are configured."
+                         : "Imported to a managed path. No GitHub update source is set."
+    }
 
     function openWizard() {
         currentStep = 0
@@ -43,6 +71,8 @@ Dialog {
         wizardEnv = []
         profileName = ""
         lastAutoCompanionName = ""
+        adopting = false
+        appImageNote = ""
 
         if (typeof controller !== "undefined" && controller) {
             controller.refreshSteamGames()
@@ -430,12 +460,8 @@ Dialog {
                                                 wizCompBin.text = p
                                             }
                                         } else {
-                                            wizCompBin.text = p
-                                            if (wizCompName.text === "" || wizCompName.text === root.lastAutoCompanionName) {
-                                                var derived = controller.deriveCompanionName(p)
-                                                wizCompName.text = derived
-                                                root.lastAutoCompanionName = derived
-                                            }
+                                            root.setCompanionBinary(p)
+                                            root.adoptAppImage(p)
                                         }
                                     }
                                 }
@@ -467,7 +493,16 @@ Dialog {
                     SimButton {
                         text: "Manage AppImage…"
                         visible: wizCompBin.text.toLowerCase().endsWith(".appimage")
-                        onClicked: managedAppImageDialog.openForPath(wizCompBin.text, function(path) { wizCompBin.text = path })
+                        onClicked: managedAppImageDialog.openForPath(wizCompBin.text, function(path) { root.setCompanionBinary(path) })
+                    }
+
+                    Text {
+                        visible: root.appImageNote !== ""
+                        text: root.appImageNote
+                        color: root.adopting ? "#cbd5e1" : "#94a3b8"
+                        font.pixelSize: 13
+                        wrapMode: Text.WordWrap
+                        Layout.fillWidth: true
                     }
 
                     RowLayout {
@@ -554,6 +589,7 @@ Dialog {
                             text: "+ Add"
                             variant: "primary"
                             implicitHeight: 36
+                            enabled: !root.adopting
                             onClicked: {
                                 var bin = wizCompBin.text.trim()
                                 if (!bin) return
@@ -1375,7 +1411,7 @@ Dialog {
                 text: root.currentStep === 4 ? "Create Profile" : "Next"
                 variant: "primary"
                 customColor: !enabled ? "#1c2030" : (root.currentStep === 4 ? (down ? "#047857" : (hovered ? "#10b981" : "#059669")) : "transparent")
-                enabled: root.currentStep !== 0 || (root.selectedAppId.length > 0)
+                enabled: !root.adopting && (root.currentStep !== 0 || (root.selectedAppId.length > 0))
                 onClicked: {
                     if (root.currentStep < 4) {
                         root.currentStep++
@@ -1406,6 +1442,28 @@ Dialog {
                         root.close()
                     }
                 }
+            }
+        }
+    }
+
+    Connections {
+        target: controller
+        function onAppImageAdopted(source, managedPath, ok, message, needsSource) {
+            if (!root.visible || source !== root.adoptSource) return
+            root.adopting = false
+            root.appImageNote = message
+            if (!ok) return
+            root.setCompanionBinary(managedPath)
+            if (needsSource && typeof managedAppImageDialog !== "undefined" && managedAppImageDialog) {
+                managedAppImageDialog.openForPath(managedPath, function(path) { root.setCompanionBinary(path) })
+            }
+        }
+    }
+    Connections {
+        target: typeof managedAppImageDialog !== "undefined" && managedAppImageDialog ? managedAppImageDialog : null
+        function onClosed() {
+            if (root.visible && wizCompBin.text.toLowerCase().endsWith(".appimage") && root.appImageNote !== "") {
+                root.appImageNote = root.describeManaged(wizCompBin.text)
             }
         }
     }

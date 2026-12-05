@@ -22,7 +22,7 @@ def _source_version() -> str:
                 return tag[1:]
         except (OSError, subprocess.SubprocessError):
             pass
-    return "0.7"
+    return "0.8"
 
 
 __version__ = os.environ.get("SIM_LAUNCHER_VERSION") or (

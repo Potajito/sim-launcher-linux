@@ -298,6 +298,8 @@ class MainWindow(QMainWindow):
     steamGamesChanged = Signal()
     bridgeInstallationChanged = Signal()
     managedAppImageFinished = Signal(str, str, bool, str, bool)
+    # source path, managed path, ok, message, needs an update source from the user
+    appImageAdopted = Signal(str, str, bool, str, bool)
 
     def __init__(self, store: SteamProfileStore | None = None,
                  repo: SteamProfileRepository | None = None):
@@ -1086,10 +1088,12 @@ class MainWindow(QMainWindow):
             return app_id.split(".")[-1]
         raw = parts[0] if parts else text
         stem = Path(raw).name
-        for ext in (".AppImage", ".appimage", ".exe", ".bin", ".sh"):
+        if stem.lower().endswith(".appimage"):
+            from .appimage_manager import suggest_appimage_name
+            return suggest_appimage_name(stem)
+        for ext in (".exe", ".bin", ".sh"):
             if stem.endswith(ext):
-                stem = stem[:-len(ext)]
-                break
+                return stem[:-len(ext)]
         return stem
 
     def _dict_to_step(self, data: dict[str, Any]) -> Step:
@@ -1545,14 +1549,14 @@ class MainWindow(QMainWindow):
 
     @Slot(str, result="QVariantMap")
     def inspectManagedAppImage(self, path):
-        from .appimage_manager import inspect_appimage, is_managed_appimage, load_github_config
+        from .appimage_manager import (
+            inspect_appimage, is_managed_appimage, load_github_config, suggest_appimage_name,
+        )
         try:
             info = inspect_appimage(Path(path))
             managed = is_managed_appimage(Path(path))
             config = load_github_config(Path(path)) if managed else info.embedded_github
-            name = Path(path).name
-            name = re.sub(r"(?i)\.appimage$", "", name)
-            name = re.sub(r"(?i)[-_](?:v?\d[\w.+-]*)(?:[-_](?:x86_64|amd64|aarch64|arm64))?$", "", name) or name
+            name = suggest_appimage_name(Path(path).name)
             result = {"managed": managed, "name": name}
             if config:
                 result.update(repo=config.repository, pattern=config.asset_pattern,
@@ -1583,6 +1587,44 @@ class MainWindow(QMainWindow):
         except Exception as exc:
             self.managedAppImageFinished.emit(path, "import", False, str(exc), False)
             return False
+
+    @Slot(str, result=bool)
+    def adoptAppImage(self, path):
+        """Copy a selected AppImage to a managed stable path and enable updates.
+
+        The update source comes from the update information embedded in the
+        AppImage. Nothing happens for files that are already managed or that are
+        not AppImages. The result arrives as ``appImageAdopted``.
+        """
+        from .appimage_manager import (
+            inspect_appimage, install_managed_appimage, is_managed_appimage, save_github_config,
+            suggest_appimage_name,
+        )
+        source = Path(path).expanduser()
+        if source.suffix.lower() != ".appimage" or not source.is_file():
+            return False
+        try:
+            if is_managed_appimage(source):
+                return False
+        except Exception:
+            pass
+
+        def do_adopt():
+            inspection = inspect_appimage(source)
+            target = install_managed_appimage(source, suggest_appimage_name(source.name))
+            config = inspection.embedded_github
+            if config is not None:
+                save_github_config(target, config)
+            return (target, config is not None)
+
+        started = self._start_appimage_task(str(source), "adopt", do_adopt)
+        if not started:
+            self.appImageAdopted.emit(
+                str(source), "", False,
+                "Wait for the running session or AppImage operation to finish before "
+                "importing this AppImage.", False,
+            )
+        return started
 
     @Slot(str, "QVariantMap", result=bool)
     def saveManagedAppImageSource(self, path, data):
@@ -1632,6 +1674,21 @@ class MainWindow(QMainWindow):
         path, kind = self._appimage_task_path, self._appimage_task_kind
         self._appimage_task = None
         available = False
+        if kind == "adopt":
+            source = path
+            if error:
+                if "already exists" in error:
+                    error += " Use Manage AppImage to select the existing managed copy."
+                self.appImageAdopted.emit(source, "", False, error, False)
+                return
+            target, has_source = result
+            if has_source:
+                message = "Imported to a managed path. Updates from GitHub are configured."
+            else:
+                message = ("Imported to a managed path. No GitHub update source is embedded in "
+                           "this AppImage; add one or leave it blank.")
+            self.appImageAdopted.emit(source, str(target), True, message, not has_source)
+            return
         if error:
             message = error
         elif kind == "import":
